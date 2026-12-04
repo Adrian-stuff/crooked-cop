@@ -37,9 +37,15 @@ namespace CrookedCop.UI
         [SerializeField] Button fullscreenSwitch;
 
         bool drawing; // while Draw sets the sliders, their change events aren't the player's
+        Vector2 buttonPosition;
+        RectTransform buttonRect;
+        Canvas rootCanvas;
 
         void Awake()
         {
+            buttonRect = (RectTransform)openButton.transform;
+            buttonPosition = buttonRect.anchoredPosition;
+            rootCanvas = openButton.GetComponentInParent<Canvas>().rootCanvas;
             window.SetActive(false);
             openButton.onClick.AddListener(() => { window.SetActive(true); Draw(); });
             closeButton.onClick.AddListener(() => window.SetActive(false));
@@ -83,6 +89,14 @@ namespace CrookedCop.UI
         {
             if (window.activeSelf && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
                 window.SetActive(false);
+        }
+
+        void LateUpdate()
+        {
+            var area = Screen.safeArea;
+            if (area.width <= 0 || area.height <= 0 || rootCanvas.scaleFactor <= 0) return;
+            var desired = buttonPosition + new Vector2(area.xMax - Screen.width, area.yMax - Screen.height) / rootCanvas.scaleFactor;
+            if (buttonRect.anchoredPosition != desired) buttonRect.anchoredPosition = desired;
         }
 
         static SoundDirector Sound => SoundDirector.Instance;

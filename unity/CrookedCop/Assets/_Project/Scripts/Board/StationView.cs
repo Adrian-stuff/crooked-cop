@@ -125,7 +125,7 @@ namespace CrookedCop.Board
         {
             var left = pingUntil - Time.unscaledTime;
             if (left <= 0) { ClearPing(); return; }
-            var pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 8f);
+            var pulse = MotionPreferences.Reduced ? 0.5f : 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 5f);
             pingRing.transform.localScale = Vector3.one * (1.35f + 0.4f * pulse);
             pingRing.color = new Color(pingColor.r, pingColor.g, pingColor.b, (0.6f + 0.4f * pulse) * Mathf.Min(1f, left));
         }
@@ -154,6 +154,12 @@ namespace CrookedCop.Board
         {
             if (pingRing != null && pingRing.gameObject.activeSelf) UpdatePing();
             if (!marked) return;
+            if (MotionPreferences.Reduced)
+            {
+                markIn = 1f;
+                mark.transform.localScale = Vector3.one;
+                return;
+            }
             // The dashed ring turns slowly (one turn per 6 s) and pops in when it appears.
             if (!hover) mark.transform.Rotate(0f, 0f, -60f * Time.deltaTime, Space.Self);
             if (markIn < 1f)
@@ -168,7 +174,7 @@ namespace CrookedCop.Board
         {
             // The exit ring breathes (.exit-ring's exit-glow).
             if (exitRing.gameObject.activeSelf)
-                exitRing.color = new Color(1, 1, 1, 0.75f + 0.25f * Mathf.Sin(Time.time * Mathf.PI * 2f / 2.4f));
+                exitRing.color = MotionPreferences.Reduced ? Color.white : new Color(1, 1, 1, 0.75f + 0.25f * Mathf.Sin(Time.time * Mathf.PI * 2f / 2.4f));
         }
     }
 }

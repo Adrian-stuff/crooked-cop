@@ -150,37 +150,36 @@ namespace CrookedCop.Board
 
         public void MoveTo(Vector3 pos)
         {
-            if (!placed)
+            if (!placed || MotionPreferences.Reduced)
             {
                 placed = true;
                 from = to = pos;
                 transform.localPosition = pos;
+                moveT = 1f;
                 return;
             }
             if ((pos - to).sqrMagnitude < 0.0001f) return;
             from = transform.localPosition;
             to = pos;
             moveT = 0f;
-            // The web slides 2.2 ms per board unit, between 0.32 s and 2.4 s.
-            moveSeconds = Mathf.Clamp(Vector3.Distance(from, to) / BoardView.Scale * 0.0022f, 0.32f, 2.4f);
+            moveSeconds = Mathf.Clamp(Vector3.Distance(from, to) * 0.13f, 0.18f, 0.95f);
         }
 
         void Update()
         {
             if (moveT < 1f)
             {
-                moveT = Mathf.Min(1f, moveT + Time.deltaTime / moveSeconds);
-                // cubic-bezier(.45,0,.25,1): slow start, slow end.
-                var e = moveT < 0.5f ? 4f * moveT * moveT * moveT : 1f - Mathf.Pow(-2f * moveT + 2f, 3f) / 2f;
+                moveT = MotionPreferences.Reduced ? 1f : Mathf.Min(1f, moveT + Time.unscaledDeltaTime / moveSeconds);
+                var e = moveT * moveT * (3f - 2f * moveT);
                 transform.localPosition = Vector3.Lerp(from, to, e);
             }
-            if (halo != null && halo.gameObject.activeSelf) halo.transform.Rotate(0f, 0f, -45f * Time.deltaTime, Space.Self);
+            if (!MotionPreferences.Reduced && halo != null && halo.gameObject.activeSelf)
+                halo.transform.Rotate(0f, 0f, -35f * Time.unscaledDeltaTime, Space.Self);
             if (turnRing != null && turnRing.gameObject.activeSelf)
             {
-                // .turn-ring: grows and fades out every 1.4 s.
-                var k = Time.time % 1.4f / 1.4f;
-                turnRing.transform.localScale = Vector3.one * (46f / 31f) * (1f + 0.3f * k);
-                turnRing.color = WithAlpha(Palette.Search, 1f - k);
+                var pulse = MotionPreferences.Reduced ? 1f : 0.75f + 0.25f * Mathf.Cos(Time.unscaledTime * 3.5f);
+                turnRing.transform.localScale = Vector3.one * (46f / 31f);
+                turnRing.color = WithAlpha(Palette.Search, pulse);
             }
         }
     }

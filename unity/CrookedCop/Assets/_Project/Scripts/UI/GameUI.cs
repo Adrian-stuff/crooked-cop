@@ -3,6 +3,7 @@
 // and wires the buttons.
 using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 using CrookedCop.Audio;
 using CrookedCop.Board;
 using CrookedCop.Core;
@@ -85,10 +86,11 @@ namespace CrookedCop.UI
         [Header("Toast")]
         [SerializeField] TMP_Text toastText;
 
-        const string NameKey = "crooked-cop-name";
         float toastUntil;
         string bannerKey;          // the phase the banner last saw, so joining mid-phase shows none
         float bannerAt = -10f, bannerFor;
+        int displayedSeconds = int.MinValue;
+        HomeScreen home;
         RoomRulesPanel roomRules;
         TeamPings teamPings;
 
@@ -98,12 +100,11 @@ namespace CrookedCop.UI
             roomRules.Initialize(game, startButton, lobbyLeaveButton, lobbyCode.font, nameInput);
             teamPings = gameObject.AddComponent<TeamPings>();
             teamPings.Initialize(game, moveButton, hoverText);
-            createButton.onClick.AddListener(CreateRoom);
-            joinButton.onClick.AddListener(() =>
-            {
-                if (string.IsNullOrWhiteSpace(codeInput.text)) { ShowToast("Type the 4-letter room code first."); return; }
-                _ = game.JoinRoom(codeInput.text, nameInput.text);
-            });
+            home = homePanel.AddComponent<HomeScreen>();
+            home.Initialize(nameInput, codeInput, createButton, joinButton, CreateRoom,
+                () => game.JoinRoom(codeInput.text, nameInput.text));
+            ConfigurePhaseNotice();
+            MotionPreferences.Refresh();
             startButton.onClick.AddListener(() => _ = game.StartGame());
             lobbyLeaveButton.onClick.AddListener(() => _ = game.Leave());
             moveButton.onClick.AddListener(() => game.ChooseMode(PickMode.Move));
@@ -119,33 +120,31 @@ namespace CrookedCop.UI
             endLeaveButton.onClick.AddListener(() => _ = game.Leave());
 
             roleOkButton.onClick.AddListener(() => roleCard.SetActive(false));
+        }
 
-            nameInput.text = PlayerPrefs.GetString(NameKey, "");
-            nameInput.onEndEdit.AddListener(n => { PlayerPrefs.SetString(NameKey, n); PlayerPrefs.Save(); });
-            codeInput.onValidateInput = (text, index, c) => char.IsLetter(c) && text.Length < 4 ? char.ToUpperInvariant(c) : '\0';
+        void OnApplicationFocus(bool focused)
+        {
+            if (focused) MotionPreferences.Refresh();
         }
 
         void Start()
         {
-            game.StateChanged += _ => Redraw();
             game.Changed += Redraw;
-            game.Message += ShowToast;
+            game.Message += ShowGameMessage;
             game.RoleDealt += ShowRole;
             Redraw();
         }
 
-        async void CreateRoom()
+        async Task CreateRoom()
         {
-            createButton.interactable = false;
-            try
-            {
-                await game.CreateRoom(nameInput.text);
-                if (game.State == RunState.Lobby && game.IsHost) roomRules.Open();
-            }
-            finally
-            {
-                if (createButton != null) createButton.interactable = true;
-            }
+            await game.CreateRoom(nameInput.text);
+            if (this != null && game.State == RunState.Lobby && game.IsHost) roomRules.Open();
+        }
+
+        void ShowGameMessage(string message)
+        {
+            if (game.State == RunState.Home) home.ShowError(message);
+            else ShowToast(message);
         }
 
         // The role card when roles are dealt (the web's RoleReveal).
@@ -190,23 +189,51 @@ namespace CrookedCop.UI
                 toastText.transform.parent.gameObject.SetActive(false);
 
             var left = GameSession.Instance != null ? GameSession.Instance.SecondsLeft : null;
-            timerText.text = left.HasValue ? $"{Mathf.FloorToInt(left.Value / 60f)}:{Mathf.FloorToInt(left.Value % 60f):00}" : "";
-            timerText.color = left.HasValue && left.Value <= 10f ? Palette.Danger : Palette.Ink;
-            // The last ten seconds pulse.
-            var pulse = left.HasValue && left.Value <= 10f && left.Value > 0f ? 1f + 0.08f * Mathf.Pow(1f - left.Value % 1f, 3f) : 1f;
-            timerText.transform.localScale = Vector3.one * pulse;
+            var seconds = left.HasValue ? Mathf.CeilToInt(left.Value) : -1;
+            if (seconds != displayedSeconds)
+            {
+                displayedSeconds = seconds;
+                timerText.text = seconds < 0 ? "" : $"{seconds / 60}:{seconds % 60:00}";
+                timerText.color = seconds >= 0 && seconds <= 10 ? Palette.Danger : Palette.Ink;
+            }
 
             AnimateBanner();
         }
 
         // ---------- Phase banner ----------
 
+        void ConfigurePhaseNotice()
+        {
+            var rect = (RectTransform)banner.transform;
+            rect.anchorMin = new Vector2(0.29f, 0.68f);
+            rect.anchorMax = new Vector2(0.71f, 0.68f);
+            rect.anchoredPosition = Vector2.zero;
+            rect.sizeDelta = new Vector2(0f, 128f);
+            banner.blocksRaycasts = false;
+            FitNoticeText(bannerKicker, 43f, 24f, 19f);
+            FitNoticeText(bannerTitle, 6f, 52f, 45f);
+            FitNoticeText(bannerSub, -39f, 32f, 22f);
+        }
+
+        static void FitNoticeText(TMP_Text text, float y, float height, float fontSize)
+        {
+            var rect = text.rectTransform;
+            rect.anchorMin = new Vector2(0f, 0.5f);
+            rect.anchorMax = new Vector2(1f, 0.5f);
+            rect.anchoredPosition = new Vector2(0f, y);
+            rect.sizeDelta = new Vector2(-36f, height);
+            text.enableAutoSizing = true;
+            text.fontSizeMin = fontSize * 0.7f;
+            text.fontSizeMax = fontSize;
+            text.overflowMode = TextOverflowModes.Ellipsis;
+        }
+
         // A band across the screen when a new phase starts, or your Police turn comes up (Panels.tsx PhaseBanner).
         void CheckBanner(View v)
         {
             var myPoliceTurn = v.Phase == Phase.Police && v.PoliceTurn == v.Me;
             var key = $"{v.Phase}:{v.Round}{(myPoliceTurn ? ":me" : "")}";
-            if (bannerKey == null || game.State == RunState.Lobby) { bannerKey = key; return; }
+            if (bannerKey == null || game.State == RunState.Lobby) { bannerKey = key; bannerFor = 0f; return; }
             if (key == bannerKey) return;
             bannerKey = key;
             if (v.Phase == Phase.Setup || v.Phase == Phase.Lobby) return; // the role card covers setup
@@ -218,7 +245,7 @@ namespace CrookedCop.UI
                 : myPoliceTurn ? "Your turn, Officer" : PhaseName(v.Phase);
             bannerSub.text = BannerSub(v);
             bannerAt = Time.unscaledTime;
-            bannerFor = ended ? 3.6f : 2.3f;
+            bannerFor = ended ? 2.8f : 1.65f;
         }
 
         void AnimateBanner()
@@ -227,14 +254,9 @@ namespace CrookedCop.UI
             var on = t < bannerFor;
             if (banner.gameObject.activeSelf != on) banner.gameObject.SetActive(on);
             if (!on) return;
-            // Sweep in, hold, fade out; the band opens from a thin line.
-            var appear = Mathf.Clamp01(t / 0.25f);
-            var fade = Mathf.Clamp01((bannerFor - t) / 0.35f);
-            banner.alpha = Mathf.Min(appear, fade);
-            var e = 1f - Mathf.Pow(1f - appear, 3f);
-            banner.transform.localScale = new Vector3(1f, Mathf.Lerp(0.2f, 1f, e), 1f);
-            var drift = Mathf.Lerp(-60f, 0f, e) + Mathf.Max(0f, t - (bannerFor - 0.35f)) * 160f;
-            bannerTitle.rectTransform.anchoredPosition = new Vector2(drift, bannerTitle.rectTransform.anchoredPosition.y);
+            var appear = Mathf.Clamp01(t / 0.16f);
+            var fade = Mathf.Clamp01((bannerFor - t) / 0.18f);
+            banner.alpha = MotionPreferences.Reduced ? 1f : Mathf.Min(appear, fade);
         }
 
         string BannerSub(View v)
@@ -266,7 +288,7 @@ namespace CrookedCop.UI
             if (s == RunState.Home || s == RunState.Lobby) roleCard.SetActive(false);
 
             var v = game.View;
-            if (v == null) { bannerKey = null; return; }
+            if (v == null) { bannerKey = null; bannerFor = 0f; return; }
             CheckBanner(v);
             if (s == RunState.Lobby) DrawLobby(v);
             if (s == RunState.Playing || s == RunState.Ended) DrawHud(v);

@@ -41,6 +41,11 @@ namespace CrookedCop.UI
             var on = t >= 0f && t < 1f;
             if (image.enabled != on) image.enabled = on;
             if (!on) return;
+            if (Core.MotionPreferences.Reduced)
+            {
+                image.color = new Color(0f, 0f, 0f, 0.42f * (1f - t));
+                return;
+            }
             image.color = t < 0.25f ? Red
                 : t < 0.45f ? Color.black
                 : t < 0.70f ? DarkRed
