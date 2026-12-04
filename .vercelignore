@@ -1,0 +1,3 @@
+# Not part of the web build: keep CLI deploys small.
+unity/
+docs/
