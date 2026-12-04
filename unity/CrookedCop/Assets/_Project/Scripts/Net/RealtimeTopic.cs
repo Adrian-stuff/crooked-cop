@@ -23,22 +23,40 @@ namespace CrookedCop.Net
 
         readonly string socketUrl;
         readonly string topic;
+        readonly string presenceKey;
         readonly CancellationTokenSource stop = new CancellationTokenSource();
         readonly SemaphoreSlim sendLock = new SemaphoreSlim(1, 1);
         ClientWebSocket ws;
         int nextRef;
+        string joinRef;
 
         // (event, payload) for each broadcast on the topic, e.g. ("view", {...}).
         public event Action<string, JToken> Broadcast;
+        public event Action<string, JToken> Presence;
         public event Action<RealtimeState> StateChanged;
         public RealtimeState State { get; private set; } = RealtimeState.Closed;
 
-        public RealtimeTopic(string supabaseUrl, string key, string topicName)
+        public RealtimeTopic(string supabaseUrl, string key, string topicName, string presenceKey = "")
         {
             var host = supabaseUrl.TrimEnd('/').Replace("https://", "wss://").Replace("http://", "ws://");
             socketUrl = $"{host}/realtime/v1/websocket?apikey={Uri.EscapeDataString(key)}&vsn=1.0.0";
             topic = "realtime:" + topicName;
+            this.presenceKey = presenceKey;
         }
+
+        public Task Publish(string name, JObject payload) => SendOnChannel("broadcast", new JObject
+        {
+            ["type"] = "broadcast", ["event"] = name, ["payload"] = payload,
+        });
+
+        public Task Track(JObject payload) => SendOnChannel("presence", new JObject
+        {
+            ["type"] = "presence", ["event"] = "track", ["payload"] = payload,
+        });
+
+        Task SendOnChannel(string name, JObject payload) => State == RealtimeState.Joined
+            ? Send(topic, name, payload)
+            : Task.FromException(new InvalidOperationException("The realtime channel is not connected."));
 
         // Connects and keeps reconnecting until Dispose.
         public void Start() => _ = Task.Run(RunLoop);
@@ -65,7 +83,7 @@ namespace CrookedCop.Net
                         ["config"] = new JObject
                         {
                             ["broadcast"] = new JObject { ["ack"] = false, ["self"] = false },
-                            ["presence"] = new JObject { ["key"] = "" },
+                        ["presence"] = new JObject { ["key"] = presenceKey, ["enabled"] = presenceKey.Length > 0 },
                             ["postgres_changes"] = new JArray(),
                             ["private"] = false,
                         },
@@ -76,6 +94,7 @@ namespace CrookedCop.Net
                     finally { beat.Cancel(); }
                     backoff = 1;
                 }
+                catch (Exception) when (stop.IsCancellationRequested) { break; }
                 catch (Exception) when (!stop.IsCancellationRequested)
                 {
                     // Dropped or refused: fall through to a retry.
@@ -127,12 +146,17 @@ namespace CrookedCop.Net
             switch ((string)msg["event"])
             {
                 case "phx_reply":
-                    if ((string)msg["payload"]?["status"] == "ok" && State != RealtimeState.Joined) SetState(RealtimeState.Joined);
-                    else if ((string)msg["payload"]?["status"] == "error") ws.Abort();
+                    if ((string)msg["ref"] != joinRef) break;
+                    if ((string)msg["payload"]?["status"] == "ok") SetState(RealtimeState.Joined);
+                    else ws.Abort();
                     break;
                 case "broadcast":
                     var p = msg["payload"];
                     Broadcast?.Invoke((string)p?["event"], p?["payload"]);
+                    break;
+                case "presence_state":
+                case "presence_diff":
+                    Presence?.Invoke((string)msg["event"], msg["payload"]);
                     break;
                 case "phx_error":
                 case "phx_close":
@@ -143,15 +167,24 @@ namespace CrookedCop.Net
 
         async Task Send(string t, string ev, JObject payload)
         {
+            var socket = ws;
+            var reference = Interlocked.Increment(ref nextRef).ToString();
+            if (ev == "phx_join") joinRef = reference;
             var bytes = Encoding.UTF8.GetBytes(new JObject
             {
                 ["topic"] = t,
                 ["event"] = ev,
                 ["payload"] = payload,
-                ["ref"] = Interlocked.Increment(ref nextRef).ToString(),
+                ["ref"] = reference,
+                ["join_ref"] = t == topic ? joinRef : null,
             }.ToString(Newtonsoft.Json.Formatting.None));
-            await sendLock.WaitAsync();
-            try { await ws.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, stop.Token); }
+            await sendLock.WaitAsync(stop.Token);
+            try
+            {
+                if (socket == null || socket != ws || socket.State != WebSocketState.Open)
+                    throw new InvalidOperationException("The realtime connection closed.");
+                await socket.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, stop.Token);
+            }
             finally { sendLock.Release(); }
         }
 

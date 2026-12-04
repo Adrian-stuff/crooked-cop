@@ -207,6 +207,7 @@ namespace CrookedCop.Board
 
             foreach (var id in pawns.Keys.Where(id => shown.All(p => p.Id != id)).ToList())
             {
+                pawns[id].gameObject.SetActive(false);
                 Destroy(pawns[id].gameObject);
                 pawns.Remove(id);
             }

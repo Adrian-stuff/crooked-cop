@@ -12,7 +12,7 @@ using UnityEngine;
 
 namespace CrookedCop
 {
-    public enum RunState { Home, Lobby, Playing, Ended }
+    public enum RunState { Home, Lobby, Playing, Ended, CopsWaiting }
 
     public class GameController : MonoBehaviour
     {
@@ -22,7 +22,11 @@ namespace CrookedCop
         public RunState State { get; private set; } = RunState.Home;
         public PickMode Mode { get; private set; } = PickMode.None;
         public bool PickingPing { get; private set; }
-        public View View => session != null ? session.View : null;
+        public CopsDeviceSession CopsDevice { get; private set; }
+        public bool IsCopsDevice => CopsDevice != null;
+        public View View => IsCopsDevice ? CopsDevice.TurnView : session?.View;
+        public float? SecondsLeft => IsCopsDevice ? CopsDevice.SecondsLeft : session?.SecondsLeft;
+        public IReadOnlyList<string> CopsRoute => copsRoute;
         public PublicPlayer Me => View == null ? null : Moves.Me(View);
         public MapData Map => board.Map;
         public string HoveredStation { get; private set; }
@@ -35,6 +39,9 @@ namespace CrookedCop
         public event Action<Role> RoleDealt;         // a new game started and dealt you this role
 
         GameSession session;
+        readonly List<string> copsRoute = new List<string>();
+        View shownCopsView;
+        int previousSleepTimeout;
         Phase? lastPhase;
         int lastRound = -1;
         string lastTurn;
@@ -61,6 +68,7 @@ namespace CrookedCop
 
         void OnDestroy()
         {
+            DisconnectCopsDevice();
             if (session == null) return;
             session.ViewChanged -= OnView;
             session.Left -= OnLeft;
@@ -73,15 +81,83 @@ namespace CrookedCop
         public Task StartGame() => session.Act(GameAction.Start());
         public Task<string> UpdateRoomSettings(SettingsPatch settings) => session.UpdateSettings(settings);
         public Task Rematch() => session.Act(GameAction.Rematch());
-        public Task Leave() => session.Leave();
+        public Task Leave()
+        {
+            if (!IsCopsDevice) return session.Leave();
+            DisconnectCopsDevice();
+            OnLeft();
+            return Task.CompletedTask;
+        }
+
+        public Task ConnectCopsDevice(string code)
+        {
+            if (State != RunState.Home || session.Resuming || session.InRoom) return Task.CompletedTask;
+            var normalized = CopsDeviceSession.NormalizeCode(code);
+            if (normalized.Length != 6) return Task.CompletedTask;
+            CopsDevice = new CopsDeviceSession(normalized);
+            CopsDevice.Changed += OnCopsChanged;
+            CopsDevice.Error += ShowDeviceError;
+            previousSleepTimeout = Screen.sleepTimeout;
+            Screen.sleepTimeout = SleepTimeout.NeverSleep;
+            SetState(RunState.CopsWaiting);
+            CopsDevice.Start();
+            return Task.CompletedTask;
+        }
+
+        void Update() => CopsDevice?.Poll();
+
+        void DisconnectCopsDevice()
+        {
+            if (!IsCopsDevice) return;
+            CopsDevice.Changed -= OnCopsChanged;
+            CopsDevice.Error -= ShowDeviceError;
+            CopsDevice.Dispose();
+            CopsDevice = null;
+            shownCopsView = null;
+            copsRoute.Clear();
+            Screen.sleepTimeout = previousSleepTimeout;
+        }
+
+        void ShowDeviceError(string error) => Message?.Invoke(error);
+
+        void OnCopsChanged()
+        {
+            var view = CopsDevice.TurnView;
+            if (view == null)
+            {
+                Mode = PickMode.None;
+                copsRoute.Clear();
+                if (shownCopsView != null) ClearBoard();
+                shownCopsView = null;
+                lastPhase = null;
+                wasMyTurn = false;
+                SetState(RunState.CopsWaiting);
+            }
+            else if (shownCopsView != view)
+            {
+                shownCopsView = view;
+                OnView(view);
+            }
+            else
+            {
+                RefreshMarks();
+                Changed?.Invoke();
+            }
+        }
+
+        void ClearBoard()
+        {
+            board.SetMarks(null);
+            board.ShowView(new View { Players = new List<PublicPlayer>(), Exits = new List<string>(), Phase = Phase.Lobby }, Seats);
+            input.SetFollowTarget(null, false);
+        }
 
         static string CleanName(string n) => string.IsNullOrWhiteSpace(n) ? "Player" : n.Trim();
 
         void OnLeft()
         {
             Mode = PickMode.None;
-            board.SetMarks(null);
-            board.ShowView(new View { Players = new List<PublicPlayer>(), Exits = new List<string>(), Phase = Phase.Lobby }, Seats);
+            ClearBoard();
             SetState(RunState.Home);
         }
 
@@ -104,6 +180,7 @@ namespace CrookedCop
             // A new phase, round or turn starts a fresh pick.
             if (v.Phase != lastPhase || v.Round != lastRound || v.PoliceTurn != lastTurn)
             {
+                copsRoute.Clear();
                 PickingPing = false;
                 lastPhase = v.Phase;
                 lastRound = v.Round;
@@ -149,7 +226,7 @@ namespace CrookedCop
             get
             {
                 var v = View; var me = Me;
-                if (v == null || me == null || me.Done || !Moves.ActsThisPhase(v.Phase, me)) return false;
+                if ((IsCopsDevice && !CopsDevice.CanAct) || v == null || me == null || me.Done || !Moves.ActsThisPhase(v.Phase, me)) return false;
                 if (v.Phase == Phase.Police) return v.PoliceTurn == me.Id && !me.Moved && me.Acted == null;
                 return v.Phase == Phase.Heister || v.Phase == Phase.Setup || v.Phase == Phase.Info;
             }
@@ -157,7 +234,7 @@ namespace CrookedCop
 
         public bool IsHost => Me?.IsHost == true;
 
-        public bool CanPing => State == RunState.Playing && Me is PublicPlayer player &&
+        public bool CanPing => !IsCopsDevice && State == RunState.Playing && Me is PublicPlayer player &&
             Moves.IsOfficer(player.Role) && player.Status != PlayerStatus.Exposed;
 
         public void TogglePing()
@@ -190,6 +267,7 @@ namespace CrookedCop
 
         PickMode DefaultMode(View v)
         {
+            if (IsCopsDevice) return PickMode.None;
             var me = Moves.Me(v);
             if (me == null || me.Done || !Moves.ActsThisPhase(v.Phase, me)) return PickMode.None;
             if (v.Phase == Phase.Setup) return PickMode.Start;
@@ -219,6 +297,7 @@ namespace CrookedCop
         {
             if (!CanChoose(m)) return;
             Mode = Mode == m && !PickingPing ? PickMode.None : m;
+            copsRoute.Clear();
             PickingPing = false;
             RefreshMarks();
             Changed?.Invoke();
@@ -229,7 +308,12 @@ namespace CrookedCop
         {
             var v = View;
             var result = new HashSet<string>();
-            if (v == null || Mode == PickMode.None || PickingPing) return result;
+            if (v == null || Mode == PickMode.None || PickingPing || (IsCopsDevice && !CopsDevice.CanAct)) return result;
+            if (IsCopsDevice)
+            {
+                result.UnionWith(Moves.Candidates(Map, v, Mode, copsRoute));
+                return result;
+            }
             if (Mode == PickMode.Move || Mode == PickMode.Express)
             {
                 void Walk(List<string> path)
@@ -250,7 +334,9 @@ namespace CrookedCop
         void RefreshMarks()
         {
             var color = Mode == PickMode.Search ? Palette.Search : Mode == PickMode.Arrest ? Palette.Arrest : Palette.Candidate;
-            board.SetMarks(Targets().ToDictionary(id => id, _ => color), Mode == PickMode.Start);
+            var marks = Targets().ToDictionary(id => id, _ => color);
+            foreach (var station in copsRoute) marks[station] = Palette.Ink;
+            board.SetMarks(marks, Mode == PickMode.Start);
         }
 
         // The verb: one tap on a station does what the chosen mode says.
@@ -265,6 +351,14 @@ namespace CrookedCop
             }
             var v = View;
             if (v == null || Mode == PickMode.None) return;
+            if (IsCopsDevice && !CopsDevice.CanAct) return;
+            if (IsCopsDevice && copsRoute.Count > 0 && copsRoute[copsRoute.Count - 1] == id)
+            {
+                copsRoute.RemoveAt(copsRoute.Count - 1);
+                RefreshMarks();
+                Changed?.Invoke();
+                return;
+            }
             if (!Targets().Contains(id))
             {
                 Message?.Invoke($"{Moves.StationLabel(Map, id)} is out of reach for that.");
@@ -278,6 +372,7 @@ namespace CrookedCop
                 case PickMode.Move:
                 case PickMode.Express:
                 {
+                    if (IsCopsDevice) { copsRoute.Add(id); break; }
                     var path = Moves.PathTo(Map, v, Mode, id);
                     if (path == null) return;
                     _ = session.Act(GameAction.Move(path, Mode == PickMode.Express));
@@ -285,11 +380,11 @@ namespace CrookedCop
                     break;
                 }
                 case PickMode.Search:
-                    _ = session.Act(GameAction.Search(id));
+                    SendTurnAction(GameAction.Search(id));
                     Mode = PickMode.None;
                     break;
                 case PickMode.Arrest:
-                    _ = session.Act(GameAction.Arrest(id));
+                    SendTurnAction(GameAction.Arrest(id));
                     Mode = PickMode.None;
                     break;
             }
@@ -297,11 +392,38 @@ namespace CrookedCop
             Changed?.Invoke();
         }
 
+        void SendTurnAction(GameAction action)
+        {
+            if (IsCopsDevice) CopsDevice.Send(action);
+            else _ = session.Act(action);
+        }
+
+        public void SendCopsSpecialAction(GameAction action)
+        {
+            if (!IsCopsDevice || !IsMyTurn) return;
+            Mode = PickMode.None;
+            copsRoute.Clear();
+            RefreshMarks();
+            CopsDevice.Send(action);
+        }
+
         // Lock in a start (setup), stay put / pass (Heister and Police turns), or done (Information Phase).
         public Task FinishTurn()
         {
             var v = View;
             if (v == null) return Task.CompletedTask;
+            if (IsCopsDevice)
+            {
+                if (!IsMyTurn) return Task.CompletedTask;
+                var action = copsRoute.Count > 0
+                    ? GameAction.Move(new List<string>(copsRoute), Mode == PickMode.Express)
+                    : GameAction.EndTurn();
+                Mode = PickMode.None;
+                copsRoute.Clear();
+                RefreshMarks();
+                CopsDevice.Send(action);
+                return Task.CompletedTask;
+            }
             PickingPing = false;
             Mode = PickMode.None;
             RefreshMarks();
@@ -312,6 +434,7 @@ namespace CrookedCop
         {
             get
             {
+                if (IsCopsDevice && copsRoute.Count > 0) return "Confirm route";
                 switch (View?.Phase)
                 {
                     case Phase.Setup: return "Lock in";
@@ -327,6 +450,7 @@ namespace CrookedCop
         {
             get
             {
+                if (IsCopsDevice) return IsMyTurn;
                 var v = View; var me = Me;
                 if (v == null || me == null || me.Done || !Moves.ActsThisPhase(v.Phase, me)) return false;
                 if (v.Phase == Phase.Setup) return me.Station != null;

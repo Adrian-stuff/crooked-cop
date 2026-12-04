@@ -90,7 +90,7 @@ namespace CrookedCop.UI
         void ShowNewPings()
         {
             var view = game.View;
-            if (game.State != RunState.Playing || view == null || (!Moves.IsOfficer(view.MyRole) && !view.GodView)) return;
+            if (game.IsCopsDevice || game.State != RunState.Playing || view == null || (!Moves.IsOfficer(view.MyRole) && !view.GodView)) return;
             var now = session.ServerNowMs;
             var playSound = false;
             foreach (var message in session.Chat)

@@ -93,6 +93,8 @@ namespace CrookedCop.UI
         HomeScreen home;
         RoomRulesPanel roomRules;
         TeamPings teamPings;
+        CopsDevicePanel copsDevice;
+        Vector2 envelopeInset;
 
         void Awake()
         {
@@ -102,7 +104,10 @@ namespace CrookedCop.UI
             teamPings.Initialize(game, moveButton, hoverText);
             home = homePanel.AddComponent<HomeScreen>();
             home.Initialize(nameInput, codeInput, createButton, joinButton, CreateRoom,
-                () => game.JoinRoom(codeInput.text, nameInput.text));
+                () => game.JoinRoom(codeInput.text, nameInput.text), () => game.ConnectCopsDevice(codeInput.text));
+            envelopeInset = envelopesText.rectTransform.offsetMin;
+            copsDevice = gameObject.AddComponent<CopsDevicePanel>();
+            copsDevice.Initialize(game, hudPanel.transform, hudLeaveButton, lobbyCode.font, envelopesText);
             ConfigurePhaseNotice();
             MotionPreferences.Refresh();
             startButton.onClick.AddListener(() => _ = game.StartGame());
@@ -143,7 +148,8 @@ namespace CrookedCop.UI
 
         void ShowGameMessage(string message)
         {
-            if (game.State == RunState.Home) home.ShowError(message);
+            if (game.IsCopsDevice) copsDevice.ShowError(message);
+            else if (game.State == RunState.Home) home.ShowError(message);
             else ShowToast(message);
         }
 
@@ -188,7 +194,7 @@ namespace CrookedCop.UI
             if (toastText.transform.parent.gameObject.activeSelf && Time.unscaledTime > toastUntil)
                 toastText.transform.parent.gameObject.SetActive(false);
 
-            var left = GameSession.Instance != null ? GameSession.Instance.SecondsLeft : null;
+            var left = game.SecondsLeft;
             var seconds = left.HasValue ? Mathf.CeilToInt(left.Value) : -1;
             if (seconds != displayedSeconds)
             {
@@ -284,12 +290,14 @@ namespace CrookedCop.UI
             roomRules.RoomChanged();
             hudPanel.SetActive(s == RunState.Playing || s == RunState.Ended);
             endPanel.SetActive(s == RunState.Ended);
-            chatPanel.SetActive(s != RunState.Home);
-            if (s == RunState.Home || s == RunState.Lobby) roleCard.SetActive(false);
+            chatPanel.SetActive(!game.IsCopsDevice && s != RunState.Home);
+            if (s == RunState.Home || s == RunState.Lobby || game.IsCopsDevice) roleCard.SetActive(false);
+            copsDevice.Refresh();
 
             var v = game.View;
             if (v == null) { bannerKey = null; bannerFor = 0f; return; }
-            CheckBanner(v);
+            if (game.IsCopsDevice) { bannerKey = null; bannerFor = 0f; }
+            else CheckBanner(v);
             if (s == RunState.Lobby) DrawLobby(v);
             if (s == RunState.Playing || s == RunState.Ended) DrawHud(v);
             if (s == RunState.Ended) DrawEnd(v);
@@ -345,6 +353,7 @@ namespace CrookedCop.UI
                 env.AppendLine();
             }
             envelopesText.text = env.Length > 0 ? env.ToString().TrimEnd() : "<color=#9AA3B2>No envelopes yet.</color>";
+            envelopesText.rectTransform.offsetMin = game.IsCopsDevice ? envelopeInset + new Vector2(0, 117) : envelopeInset;
 
             var log = new StringBuilder();
             foreach (var l in (v.Log ?? new System.Collections.Generic.List<LogEntry>()).Skip(Mathf.Max(0, (v.Log?.Count ?? 0) - 12)))
@@ -537,6 +546,14 @@ namespace CrookedCop.UI
         string TurnLine(View v, PublicPlayer me)
         {
             if (v.Phase == Phase.Ended) return "";
+            if (game.IsCopsDevice)
+            {
+                if (game.CopsRoute.Count > 0)
+                    return "Tap the last stop to undo, or confirm your route.";
+                if (game.Mode == PickMode.Move || game.Mode == PickMode.Express) return "Tap each stop, then confirm your route.";
+                if (game.Mode == PickMode.Search || game.Mode == PickMode.Arrest) return "Tap a highlighted station.";
+                return "Choose an action for this officer.";
+            }
             if (game.PickingPing) return "Tap any station to ping the officers.";
             string Name(string id) => v.Players.FirstOrDefault(p => p.Id == id)?.Name ?? "someone";
             var myTurn = game.IsMyTurn;

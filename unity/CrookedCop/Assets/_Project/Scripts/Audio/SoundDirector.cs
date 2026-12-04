@@ -191,25 +191,29 @@ namespace CrookedCop.Audio
         void UpdateMusic()
         {
             var v = game.View;
-            var want = game.State == RunState.Playing ? (v?.Phase == Phase.Info ? Track.Calm : Track.Heist) : Track.Lounge;
+            var want = game.IsCopsDevice ? Track.None : game.State == RunState.Playing
+                ? (v?.Phase == Phase.Info ? Track.Calm : Track.Heist) : Track.Lounge;
             if (want != playing && clips.Count > 0)
             {
                 playing = want;
-                current = 1 - current;
-                var src = music[current];
-                src.clip = clips[want == Track.Lounge ? "lounge" : want == Track.Calm ? "calm" : "heist"];
-                src.volume = 0f;
-                src.Play();
+                if (want != Track.None)
+                {
+                    current = 1 - current;
+                    var src = music[current];
+                    src.clip = clips[want == Track.Lounge ? "lounge" : want == Track.Calm ? "calm" : "heist"];
+                    src.volume = 0f;
+                    src.Play();
+                }
             }
 
-            var level = Music ? Volume : 0f;
+            var level = Music && want != Track.None ? Volume : 0f;
             for (var i = 0; i < music.Length; i++)
             {
                 var src = music[i];
                 var target = i == current ? level : 0f;
-                var speed = Time.unscaledDeltaTime / (i == current ? FadeIn : FadeOut);
+                var speed = Time.unscaledDeltaTime / (i == current && want != Track.None ? FadeIn : FadeOut);
                 src.volume = Mathf.MoveTowards(src.volume, target, speed);
-                if (i != current && src.isPlaying && src.volume <= 0f) src.Stop();
+                if ((i != current || want == Track.None) && src.isPlaying && src.volume <= 0f) src.Stop();
             }
         }
 
@@ -217,9 +221,10 @@ namespace CrookedCop.Audio
         // but only for a real run-down (joining a phase already at zero stays quiet).
         void UpdateClock()
         {
-            var v = game.View;
-            var left = GameSession.Instance != null ? GameSession.Instance.SecondsLeft : null;
-            var timed = game.State == RunState.Playing && v != null && (v.Phase == Phase.Heister || v.Phase == Phase.Police || v.Phase == Phase.Info);
+            var v = game.IsCopsDevice ? game.CopsDevice.Display : game.View;
+            var left = game.SecondsLeft;
+            var timed = (game.IsCopsDevice ? !game.CopsDevice.Paused.HasValue : game.State == RunState.Playing) &&
+                v != null && (v.Phase == Phase.Heister || v.Phase == Phase.Police || v.Phase == Phase.Info);
             var second = timed && left.HasValue ? Mathf.CeilToInt(left.Value) : -1;
             var samePhase = v != null && v.Phase == lastPhase;
             if (second != lastSecond && second >= 0)

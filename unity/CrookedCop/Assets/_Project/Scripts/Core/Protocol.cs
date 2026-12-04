@@ -211,6 +211,13 @@ namespace CrookedCop.Core
         public List<RoundAction> RoundActions;
         public int TakenThisRound;
         public bool UltimateUnlocked;
+
+        public View WithEnvelopes(List<Envelope> envelopes)
+        {
+            var copy = (View)MemberwiseClone();
+            copy.Envelopes = envelopes;
+            return copy;
+        }
     }
 
     public class ChatMessage

@@ -22,6 +22,9 @@ same for a Unity client:
 
 - **Online play needs no engine port.** Unity calls the same function and gets the same `View` JSON. Web and
   Unity players can even share a room.
+- **Cops device** connects to a table running in the web facilitator. Link devices in the facilitator's browser,
+  then select **Cops device** on the Unity home screen and enter the six-character device code. During the Police
+  Phase, officers take turns on that device. Each officer gets a private envelope screen before handing it on.
 - **Facilitator mode** (one device, physical board, no server) runs the engine on the device, so it needs the rules
   in C#. Port `shared/engine.ts` (~1,000 lines) to `Scripts/Core/Engine/`, and port `shared/engine.test.ts` to Unity
   Test Framework tests first, so the C# engine is checked against the same cases.
