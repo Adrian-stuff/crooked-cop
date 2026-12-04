@@ -72,9 +72,9 @@ namespace CrookedCop.EditorTools
             orbit.Radius = 19f;
             orbit.HorizontalAxis.Value = 0f;
             orbit.VerticalAxis.Range = new Vector2(-10f, 89f); // the default range stops at 45 degrees
-            orbit.VerticalAxis.Value = 78f;
-            orbit.TrackerSettings.PositionDamping = new Vector3(0.35f, 0.35f, 0.35f);
-            vcam.gameObject.AddComponent<CinemachineRotationComposer>().Damping = new Vector2(0.3f, 0.3f);
+            orbit.VerticalAxis.Value = CrookedCop.Board.BoardInput.DefaultAngle;
+            orbit.TrackerSettings.PositionDamping = Vector3.zero; // BoardInput does all the smoothing
+            vcam.gameObject.AddComponent<CinemachineRotationComposer>().Damping = Vector2.zero;
 
             // ---------- Game objects ----------
             new GameObject("GameSession").AddComponent<GameSession>();
@@ -398,12 +398,9 @@ namespace CrookedCop.EditorTools
             var chatPanel = BuildChat(root, game, TopH + Gap + envH + 16f);
 
             // Sound toggles, top right on every screen (beside Leave in the game).
-            var musicBtn = Button(root, "MusicButton", "Music", Kind.Ghost);
-            Place(musicBtn, 1f, 1f, new Vector2(-Gap - 120 - 12, -TopH / 2f), new Vector2(132, 52), new Vector2(1, 0.5f));
-            SmallText(musicBtn, 20);
-            var fxBtn = Button(root, "EffectsButton", "Sound", Kind.Ghost);
-            Place(fxBtn, 1f, 1f, new Vector2(-Gap - 120 - 12 - 132 - 12, -TopH / 2f), new Vector2(132, 52), new Vector2(1, 0.5f));
-            SmallText(fxBtn, 20);
+            var settingsBtn = Button(root, "SettingsButton", "Settings", Kind.Ghost);
+            Place(settingsBtn, 1f, 1f, new Vector2(-Gap - 120 - 12, -TopH / 2f), new Vector2(150, 52), new Vector2(1, 0.5f));
+            SmallText(settingsBtn, 20);
 
             // ---------- Phase banner (Panels.tsx PhaseBanner) ----------
             var banner = new GameObject("PhaseBanner", typeof(RectTransform), typeof(CanvasGroup)).GetComponent<RectTransform>();
@@ -454,6 +451,8 @@ namespace CrookedCop.EditorTools
             foreach (var t in canvasGo.GetComponentsInChildren<TMP_Text>(true))
                 if (t.font != displayFont) t.font = textFont;
 
+            BuildSettings(root, input, settingsBtn);
+
             // ---------- Jump scare flash (dev dashboard), above everything ----------
             var scareFlash = Panel(root, "ScareFlash", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, Color.black);
             scareFlash.gameObject.AddComponent<ScareFlash>();
@@ -475,7 +474,6 @@ namespace CrookedCop.EditorTools
                 ("recenterButton", center.GetComponent<UnityEngine.UI.Button>()),
                 ("endBand", endBand.GetComponent<UnityEngine.UI.Image>()), ("endTitle", endTitle), ("endReason", endReason),
                 ("rematchButton", rematch.GetComponent<UnityEngine.UI.Button>()), ("endLeaveButton", endLeave.GetComponent<UnityEngine.UI.Button>()),
-                ("musicButton", musicBtn.GetComponent<UnityEngine.UI.Button>()), ("effectsButton", fxBtn.GetComponent<UnityEngine.UI.Button>()),
                 ("banner", banner.GetComponent<CanvasGroup>()), ("bannerBand", band), ("bannerKicker", bKicker), ("bannerTitle", bTitle), ("bannerSub", bSub),
                 ("roleCard", roleCard.gameObject), ("roleImage", roleImg), ("roleTitle", roleTitle), ("roleBody", roleBody),
                 ("roleOkButton", roleOk.GetComponent<UnityEngine.UI.Button>()),
@@ -581,6 +579,127 @@ namespace CrookedCop.EditorTools
         }
 
         // A flat, square-cornered fill (full-screen dimmers, bars, hairlines).
+        // ---------- Settings window (SettingsPanel) ----------
+
+        const float SetW = 680, RowH = 60;
+
+        static void BuildSettings(Transform root, BoardInput input, RectTransform openButton)
+        {
+            var dim = Panel(root, "Settings", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.02f, 0.02f, 0.03f, 0.7f));
+            var card = Card(dim, "Card", new Vector2(SetW, 800));
+            var title = Display(card, "Title", "Settings", 46, Palette.Ink);
+            title.alignment = TextAlignmentOptions.Left;
+            Place(title, 0f, 1f, new Vector2(36, -56), new Vector2(400, 60), new Vector2(0, 0.5f));
+
+            var y = -112f;
+            Section(card, "SOUND", ref y);
+            var (volume, volumeValue) = SliderRow(card, "Volume", ref y);
+            var music = SwitchRow(card, "Music", ref y);
+            var effects = SwitchRow(card, "Sound effects", ref y);
+            Section(card, "CAMERA", ref y);
+            var follow = SwitchRow(card, "Follow my position", ref y);
+            var (angle, angleValue) = SliderRow(card, "Camera angle", ref y);
+            var (smooth, smoothValue) = SliderRow(card, "Camera smoothing", ref y);
+
+            // Display: its own group, so phones can hide it whole.
+            var display = new GameObject("Display", typeof(RectTransform)).GetComponent<RectTransform>();
+            display.SetParent(card, false);
+            display.anchorMin = Vector2.zero; display.anchorMax = Vector2.one;
+            display.offsetMin = display.offsetMax = Vector2.zero;
+            Section(display, "DISPLAY", ref y);
+            var fullscreen = SwitchRow(display, "Fullscreen", ref y);
+
+            var reset = Button(card, "ResetButton", "Reset to defaults", Kind.Ghost);
+            Place(reset, 0f, 0f, new Vector2(36, 36), new Vector2(260, 64), Vector2.zero);
+            SmallText(reset, 22);
+            var done = Button(card, "DoneButton", "Done", Kind.Primary);
+            Place(done, 1f, 0f, new Vector2(-36, 36), new Vector2(200, 64), new Vector2(1, 0));
+
+            var panel = root.gameObject.AddComponent<SettingsPanel>();
+            SetRefs(panel, ("boardInput", input), ("window", dim.gameObject),
+                ("openButton", openButton.GetComponent<UnityEngine.UI.Button>()),
+                ("closeButton", done.GetComponent<UnityEngine.UI.Button>()), ("resetButton", reset.GetComponent<UnityEngine.UI.Button>()),
+                ("volumeSlider", volume), ("volumeValue", volumeValue), ("musicSwitch", music), ("effectsSwitch", effects),
+                ("followSwitch", follow), ("angleSlider", angle), ("angleValue", angleValue),
+                ("smoothSlider", smooth), ("smoothValue", smoothValue),
+                ("displaySection", display.gameObject), ("fullscreenSwitch", fullscreen));
+        }
+
+        static void Section(Transform parent, string text, ref float y)
+        {
+            y -= 10;
+            var h = Text(parent, text + "Heading", text, 16, Palette.InkMuted, FontStyles.Bold);
+            h.characterSpacing = 14;
+            h.alignment = TextAlignmentOptions.Left;
+            Place(h, 0f, 1f, new Vector2(36, y - 14), new Vector2(400, 26), new Vector2(0, 0.5f));
+            y -= 34;
+        }
+
+        static TextMeshProUGUI RowLabel(Transform parent, string text, float y)
+        {
+            var t = Text(parent, text, text, 24, Palette.InkSoft);
+            t.alignment = TextAlignmentOptions.Left;
+            Place(t, 0f, 1f, new Vector2(36, y - RowH / 2f), new Vector2(300, RowH), new Vector2(0, 0.5f));
+            return t;
+        }
+
+        static UnityEngine.UI.Button SwitchRow(Transform parent, string label, ref float y)
+        {
+            RowLabel(parent, label, y);
+            var b = Button(parent, label + " Switch", "On", Kind.Normal);
+            Place(b, 1f, 1f, new Vector2(-36, y - RowH / 2f), new Vector2(110, 46), new Vector2(1, 0.5f));
+            SmallText(b, 20);
+            y -= RowH;
+            return b.GetComponent<UnityEngine.UI.Button>();
+        }
+
+        static (UnityEngine.UI.Slider, TextMeshProUGUI) SliderRow(Transform parent, string label, ref float y)
+        {
+            RowLabel(parent, label, y);
+            var value = Text(parent, label + " Value", "", 20, Palette.InkMuted, FontStyles.Bold);
+            value.alignment = TextAlignmentOptions.Right;
+            Place(value, 1f, 1f, new Vector2(-36, y - RowH / 2f), new Vector2(110, RowH), new Vector2(1, 0.5f));
+
+            var rt = new GameObject(label + " Slider", typeof(RectTransform)).GetComponent<RectTransform>();
+            rt.SetParent(parent, false);
+            Place(rt, 1f, 1f, new Vector2(-36 - 110 - 16, y - RowH / 2f), new Vector2(250, 40), new Vector2(1, 0.5f));
+            var track = Img(rt, "Track", round);
+            track.preserveAspect = false; track.type = UnityEngine.UI.Image.Type.Sliced; track.pixelsPerUnitMultiplier = 3f;
+            track.color = Palette.Bar;
+            var trt = (RectTransform)track.transform;
+            trt.anchorMin = new Vector2(0, 0.5f); trt.anchorMax = new Vector2(1, 0.5f); trt.sizeDelta = new Vector2(0, 12);
+
+            var fillArea = new GameObject("Fill Area", typeof(RectTransform)).GetComponent<RectTransform>();
+            fillArea.SetParent(rt, false);
+            fillArea.anchorMin = new Vector2(0, 0.5f); fillArea.anchorMax = new Vector2(1, 0.5f); fillArea.sizeDelta = new Vector2(0, 12);
+            var fill = Img(fillArea, "Fill", round);
+            fill.preserveAspect = false; fill.type = UnityEngine.UI.Image.Type.Sliced; fill.pixelsPerUnitMultiplier = 3f;
+            fill.color = Palette.Accent;
+            var frt = (RectTransform)fill.transform;
+            frt.anchorMin = Vector2.zero; frt.anchorMax = new Vector2(0, 1); frt.offsetMin = frt.offsetMax = Vector2.zero;
+
+            var handleArea = new GameObject("Handle Slide Area", typeof(RectTransform)).GetComponent<RectTransform>();
+            handleArea.SetParent(rt, false);
+            handleArea.anchorMin = Vector2.zero; handleArea.anchorMax = Vector2.one;
+            handleArea.offsetMin = new Vector2(14, 0); handleArea.offsetMax = new Vector2(-14, 0);
+            var handle = Img(handleArea, "Handle", round);
+            handle.preserveAspect = false; handle.type = UnityEngine.UI.Image.Type.Sliced; handle.pixelsPerUnitMultiplier = 1.4f;
+            handle.color = Palette.Ink;
+            var hrt = (RectTransform)handle.transform;
+            hrt.anchorMin = new Vector2(0, 0); hrt.anchorMax = new Vector2(0, 1); hrt.sizeDelta = new Vector2(28, 0);
+
+            // The slider's own hit area: the whole row height, so it's easy to grab on a phone.
+            var hit = rt.gameObject.AddComponent<UnityEngine.UI.Image>();
+            hit.color = new Color(0, 0, 0, 0);
+            var slider = rt.gameObject.AddComponent<UnityEngine.UI.Slider>();
+            slider.fillRect = frt;
+            slider.handleRect = hrt;
+            slider.targetGraphic = handle;
+            slider.direction = UnityEngine.UI.Slider.Direction.LeftToRight;
+            y -= RowH;
+            return (slider, value);
+        }
+
         static RectTransform Panel(Transform parent, string name, Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin, Vector2 offsetMax, Color color)
         {
             var go = new GameObject(name, typeof(RectTransform), typeof(UnityEngine.UI.Image));

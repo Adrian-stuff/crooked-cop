@@ -77,6 +77,7 @@ The scene is generated: after changing the HUD layout or materials, run **Crooke
 | Tap/drag/pinch/scroll camera, follows your own token ("Me" recentres) | `Scripts/Board/BoardInput.cs` + Cinemachine `BoardCam` |
 | Music, chime, timer ticks, role stingers (offline port of `sound.ts`) | `Scripts/Audio/Synth.cs`, `SoundBank.cs`, `SoundDirector.cs` |
 | Jump scare from the dev dashboard (`JumpScare.tsx`): sound, flash, and Max volume raising the device volume on Android and Windows | `GameSession.Scared`, `SoundDirector.OnScare`, `Scripts/Audio/DeviceVolume.cs`, `Scripts/UI/ScareFlash.cs`; sound file goes in `Resources/Audio/jumpscare` |
+| Settings window (volume, music, effects, camera follow / angle / smoothing, fullscreen), replacing the Music and Sound buttons | `Scripts/UI/SettingsPanel.cs`; camera settings live in `BoardInput`, which also does all the camera smoothing |
 | Chat: All / Police / Heisters / DM tabs, unread counts | `Scripts/UI/ChatUI.cs` |
 | Role card on deal | `Scripts/UI/GameUI.cs` |
 | Turn rules for highlighting (port of `selection.ts`) | `Scripts/Core/Moves.cs` |

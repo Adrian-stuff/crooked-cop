@@ -65,10 +65,6 @@ namespace CrookedCop.UI
         [SerializeField] UnityEngine.UI.Button rematchButton;
         [SerializeField] UnityEngine.UI.Button endLeaveButton;
 
-        [Header("Sound")]
-        [SerializeField] UnityEngine.UI.Button musicButton;
-        [SerializeField] UnityEngine.UI.Button effectsButton;
-
         [Header("Phase banner")]
         [SerializeField] CanvasGroup banner;
         [SerializeField] UnityEngine.UI.Image bannerBand;
@@ -117,8 +113,6 @@ namespace CrookedCop.UI
             endLeaveButton.onClick.AddListener(() => _ = game.Leave());
 
             roleOkButton.onClick.AddListener(() => roleCard.SetActive(false));
-            musicButton.onClick.AddListener(() => { var s = SoundDirector.Instance; if (s != null) s.SetMusic(!s.Music); });
-            effectsButton.onClick.AddListener(() => { var s = SoundDirector.Instance; if (s != null) s.SetEffects(!s.Effects); });
 
             nameInput.text = PlayerPrefs.GetString(NameKey, "");
             nameInput.onEndEdit.AddListener(n => { PlayerPrefs.SetString(NameKey, n); PlayerPrefs.Save(); });
@@ -131,18 +125,7 @@ namespace CrookedCop.UI
             game.Changed += Redraw;
             game.Message += ShowToast;
             game.RoleDealt += ShowRole;
-            if (SoundDirector.Instance != null) SoundDirector.Instance.Changed += DrawSound;
-            DrawSound();
             Redraw();
-        }
-
-        void DrawSound()
-        {
-            var s = SoundDirector.Instance;
-            var music = s == null || s.Music;
-            var fx = s == null || s.Effects;
-            musicButton.GetComponentInChildren<TMP_Text>().text = music ? "Music on" : "<color=#9AA3B2>Music off</color>";
-            effectsButton.GetComponentInChildren<TMP_Text>().text = fx ? "Sound on" : "<color=#9AA3B2>Sound off</color>";
         }
 
         // The role card when roles are dealt (the web's RoleReveal).
