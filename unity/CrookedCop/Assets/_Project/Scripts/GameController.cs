@@ -70,6 +70,7 @@ namespace CrookedCop
         public Task CreateRoom(string name) => session.Create(CleanName(name));
         public Task JoinRoom(string code, string name) => session.Join(code, CleanName(name));
         public Task StartGame() => session.Act(GameAction.Start());
+        public Task<string> UpdateRoomSettings(SettingsPatch settings) => session.UpdateSettings(settings);
         public Task Rematch() => session.Act(GameAction.Rematch());
         public Task Leave() => session.Leave();
 

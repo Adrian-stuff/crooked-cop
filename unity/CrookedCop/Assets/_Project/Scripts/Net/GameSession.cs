@@ -83,7 +83,20 @@ namespace CrookedCop.Net
 
         public Task Create(string name) => Run(async () => OnJoined(await api.Create(name)));
         public Task Join(string code, string name) => Run(async () => OnJoined(await api.Join(code.Trim().ToUpperInvariant(), name)));
-        public Task Act(GameAction action) => Run(async () => { var v = await api.Act(action); if (v != null) ApplyView(v); });
+        public Task Act(GameAction action) => Run(() => PostAction(action));
+
+        public async Task<string> UpdateSettings(SettingsPatch settings)
+        {
+            try { await PostAction(GameAction.ChangeSettings(settings)); return null; }
+            catch (GameApiException e) { return e.Message; }
+        }
+
+        async Task PostAction(GameAction action)
+        {
+            var token = api.Token;
+            var view = await api.Act(action);
+            if (view != null && token == api.Token) ApplyView(view);
+        }
         public Task Kick(string playerId) => Run(() => api.Kick(playerId));
         public Task Swap(string seat, string withId) => Run(() => api.Swap(seat, withId));
 

@@ -89,10 +89,13 @@ namespace CrookedCop.UI
         float toastUntil;
         string bannerKey;          // the phase the banner last saw, so joining mid-phase shows none
         float bannerAt = -10f, bannerFor;
+        RoomRulesPanel roomRules;
 
         void Awake()
         {
-            createButton.onClick.AddListener(() => _ = game.CreateRoom(nameInput.text));
+            roomRules = gameObject.AddComponent<RoomRulesPanel>();
+            roomRules.Initialize(game, startButton, lobbyLeaveButton, lobbyCode.font, nameInput);
+            createButton.onClick.AddListener(CreateRoom);
             joinButton.onClick.AddListener(() =>
             {
                 if (string.IsNullOrWhiteSpace(codeInput.text)) { ShowToast("Type the 4-letter room code first."); return; }
@@ -126,6 +129,20 @@ namespace CrookedCop.UI
             game.Message += ShowToast;
             game.RoleDealt += ShowRole;
             Redraw();
+        }
+
+        async void CreateRoom()
+        {
+            createButton.interactable = false;
+            try
+            {
+                await game.CreateRoom(nameInput.text);
+                if (game.State == RunState.Lobby && game.IsHost) roomRules.Open();
+            }
+            finally
+            {
+                if (createButton != null) createButton.interactable = true;
+            }
         }
 
         // The role card when roles are dealt (the web's RoleReveal).
@@ -239,6 +256,7 @@ namespace CrookedCop.UI
             var s = game.State;
             homePanel.SetActive(s == RunState.Home);
             lobbyPanel.SetActive(s == RunState.Lobby);
+            roomRules.RoomChanged();
             hudPanel.SetActive(s == RunState.Playing || s == RunState.Ended);
             endPanel.SetActive(s == RunState.Ended);
             chatPanel.SetActive(s != RunState.Home);
