@@ -30,11 +30,16 @@ namespace CrookedCop
         public event Action<RunState> StateChanged;
         public event Action Changed;                 // view, mode or hover changed: redraw
         public event Action<string> Message;         // errors and notices for the toast
+        public event Action TurnStarted;             // the game is now waiting on you
+        public event Action<Role> RoleDealt;         // a new game started and dealt you this role
 
         GameSession session;
         Phase? lastPhase;
         int lastRound = -1;
         string lastTurn;
+        string lastMyStation;
+        bool wasMyTurn;
+        Role? dealt;
 
         void Start()
         {
@@ -104,7 +109,26 @@ namespace CrookedCop
 
             board.ShowView(v, Seats);
             RefreshMarks();
+            FollowMe();
+
+            // A freshly dealt role (once per game) and the start of each of your turns.
+            var me = Me;
+            if (v.Phase == Phase.Lobby) dealt = null;
+            else if (dealt == null && me != null && me.Role != Role.Unknown) { dealt = me.Role; RoleDealt?.Invoke(me.Role); }
+            var mine = IsMyTurn || (v.Phase == Phase.Info && me != null && Moves.IsOfficer(me.Role) && !me.Done);
+            if (mine && !wasMyTurn) TurnStarted?.Invoke();
+            wasMyTurn = mine;
             SetState(v.Phase == Phase.Lobby ? RunState.Lobby : v.Phase == Phase.Ended ? RunState.Ended : RunState.Playing);
+        }
+
+        // The camera follows your token; it picks it up again when you move or your turn starts.
+        void FollowMe()
+        {
+            var me = Me;
+            Vector3? at = me != null && board.Pawns.TryGetValue(me.Id, out var pawn) ? pawn.Target : (Vector3?)null;
+            var moved = me?.Station != lastMyStation;
+            lastMyStation = me?.Station;
+            input.SetFollowTarget(at, moved || (IsMyTurn && !wasMyTurn));
         }
 
         // ---------- What the player can do now ----------
@@ -193,7 +217,7 @@ namespace CrookedCop
         void RefreshMarks()
         {
             var color = Mode == PickMode.Search ? Palette.Search : Mode == PickMode.Arrest ? Palette.Arrest : Palette.Candidate;
-            board.SetMarks(Targets().ToDictionary(id => id, _ => color));
+            board.SetMarks(Targets().ToDictionary(id => id, _ => color), Mode == PickMode.Start);
         }
 
         // The verb: one tap on a station does what the chosen mode says.

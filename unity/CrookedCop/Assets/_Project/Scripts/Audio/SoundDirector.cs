@@ -1,0 +1,171 @@
+// Plays the game's sound the way the web client does (src/game/sound.ts, turnAlert.ts): lounge music
+// on the home and lobby screens and after a game, the heist groove during play (thinned out in the
+// Information Phase), a chime when the game starts waiting on you, clock ticks for the last 10
+// seconds of a timed phase, an alarm when it runs out, and a stinger when your role is dealt.
+// Everything is synthesized at startup (SoundBank); music, effects and volume are saved per device.
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using CrookedCop.Core;
+using CrookedCop.Net;
+using UnityEngine;
+
+namespace CrookedCop.Audio
+{
+    public class SoundDirector : MonoBehaviour
+    {
+        const string MusicKey = "cc-music", EffectsKey = "cc-sound", VolumeKey = "cc-volume";
+        const float FadeIn = 1.5f, FadeOut = 0.4f;
+
+        [SerializeField] GameController game;
+
+        public static SoundDirector Instance { get; private set; }
+        public bool Music { get; private set; }
+        public bool Effects { get; private set; }
+        public float Volume { get; private set; }
+        public event Action Changed;
+
+        enum Track { None, Lounge, Heist, Calm }
+
+        readonly Dictionary<string, AudioClip> clips = new Dictionary<string, AudioClip>();
+        Task<Dictionary<string, float[]>> rendering;
+        int rate;
+        AudioSource fx;
+        AudioSource[] music;     // two sources, so one track can fade out while the next fades in
+        int current;
+        Track playing = Track.None;
+        int lastSecond = -1;
+        Phase? lastPhase;
+
+        void Awake()
+        {
+            Instance = this;
+            Music = PlayerPrefs.GetString(MusicKey, "on") != "off";
+            Effects = PlayerPrefs.GetString(EffectsKey, "on") != "off";
+            Volume = Mathf.Clamp01(PlayerPrefs.GetFloat(VolumeKey, 0.7f));
+
+            fx = gameObject.AddComponent<AudioSource>();
+            fx.playOnAwake = false;
+            music = new[] { gameObject.AddComponent<AudioSource>(), gameObject.AddComponent<AudioSource>() };
+            foreach (var m in music) { m.loop = true; m.playOnAwake = false; m.volume = 0f; }
+
+            // Synthesizing takes a moment; do it off the main thread.
+            rate = AudioSettings.outputSampleRate;
+            var r = rate;
+            rendering = Task.Run(() => new Dictionary<string, float[]>
+            {
+                ["lounge"] = SoundBank.Lounge(r),
+                ["heist"] = SoundBank.Heist(r, false),
+                ["calm"] = SoundBank.Heist(r, true),
+                ["chime"] = SoundBank.Chime(r),
+                ["tick"] = SoundBank.Tick(r, false),
+                ["tick-urgent"] = SoundBank.Tick(r, true),
+                ["time-up"] = SoundBank.TimeUp(r),
+                ["sting-heister"] = SoundBank.HeisterSting(r),
+                ["sting-traitor"] = SoundBank.TraitorSting(r),
+                ["sting-police"] = SoundBank.PoliceSting(r),
+            });
+        }
+
+        void Start()
+        {
+            game.TurnStarted += () => Play("chime");
+            game.RoleDealt += role =>
+            {
+                if (role == Role.Heister) Play("sting-heister");
+                else if (role == Role.Traitor) Play("sting-traitor");
+                else if (role == Role.Police) Play("sting-police");
+            };
+        }
+
+        void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
+        }
+
+        // ---------- Settings ----------
+
+        public void SetMusic(bool on) { Music = on; Save(); }
+        public void SetEffects(bool on) { Effects = on; Save(); }
+        public void SetVolume(float v) { Volume = Mathf.Clamp01(v); Save(); }
+
+        void Save()
+        {
+            PlayerPrefs.SetString(MusicKey, Music ? "on" : "off");
+            PlayerPrefs.SetString(EffectsKey, Effects ? "on" : "off");
+            PlayerPrefs.SetFloat(VolumeKey, Volume);
+            PlayerPrefs.Save();
+            Changed?.Invoke();
+        }
+
+        // ---------- Playing ----------
+
+        void Play(string name)
+        {
+            if (!Effects || Volume <= 0f || !clips.TryGetValue(name, out var clip)) return;
+            fx.PlayOneShot(clip, Volume);
+        }
+
+        void Update()
+        {
+            if (rendering != null && rendering.IsCompleted)
+            {
+                if (rendering.Status == TaskStatus.RanToCompletion)
+                    foreach (var kv in rendering.Result)
+                    {
+                        var clip = AudioClip.Create(kv.Key, kv.Value.Length, 1, rate, false);
+                        clip.SetData(kv.Value, 0);
+                        clips[kv.Key] = clip;
+                    }
+                else Debug.LogWarning("Sound synthesis failed: " + rendering.Exception?.GetBaseException().Message);
+                rendering = null;
+            }
+
+            UpdateMusic();
+            UpdateClock();
+        }
+
+        void UpdateMusic()
+        {
+            var v = game.View;
+            var want = game.State == RunState.Playing ? (v?.Phase == Phase.Info ? Track.Calm : Track.Heist) : Track.Lounge;
+            if (want != playing && clips.Count > 0)
+            {
+                playing = want;
+                current = 1 - current;
+                var src = music[current];
+                src.clip = clips[want == Track.Lounge ? "lounge" : want == Track.Calm ? "calm" : "heist"];
+                src.volume = 0f;
+                src.Play();
+            }
+
+            var level = Music ? Volume : 0f;
+            for (var i = 0; i < music.Length; i++)
+            {
+                var src = music[i];
+                var target = i == current ? level : 0f;
+                var speed = Time.unscaledDeltaTime / (i == current ? FadeIn : FadeOut);
+                src.volume = Mathf.MoveTowards(src.volume, target, speed);
+                if (i != current && src.isPlaying && src.volume <= 0f) src.Stop();
+            }
+        }
+
+        // Ticks for the last 10 seconds of a Heister, Police or Information phase; an alarm at zero,
+        // but only for a real run-down (joining a phase already at zero stays quiet).
+        void UpdateClock()
+        {
+            var v = game.View;
+            var left = GameSession.Instance != null ? GameSession.Instance.SecondsLeft : null;
+            var timed = game.State == RunState.Playing && v != null && (v.Phase == Phase.Heister || v.Phase == Phase.Police || v.Phase == Phase.Info);
+            var second = timed && left.HasValue ? Mathf.CeilToInt(left.Value) : -1;
+            var samePhase = v != null && v.Phase == lastPhase;
+            if (second != lastSecond && second >= 0)
+            {
+                if (second == 0) { if (samePhase && lastSecond > 0) Play("time-up"); }
+                else if (second <= 10 && samePhase) Play(second <= 3 ? "tick-urgent" : "tick");
+            }
+            lastSecond = second;
+            lastPhase = v?.Phase;
+        }
+    }
+}

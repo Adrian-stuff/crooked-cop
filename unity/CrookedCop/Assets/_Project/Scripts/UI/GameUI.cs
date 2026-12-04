@@ -3,6 +3,7 @@
 // and wires the buttons.
 using System.Linq;
 using System.Text;
+using CrookedCop.Audio;
 using CrookedCop.Board;
 using CrookedCop.Core;
 using CrookedCop.Net;
@@ -21,6 +22,7 @@ namespace CrookedCop.UI
         [SerializeField] GameObject lobbyPanel;
         [SerializeField] GameObject hudPanel;
         [SerializeField] GameObject endPanel;
+        [SerializeField] GameObject chatPanel;
 
         [Header("Home")]
         [SerializeField] TMP_InputField nameInput;
@@ -59,6 +61,20 @@ namespace CrookedCop.UI
         [SerializeField] UnityEngine.UI.Button rematchButton;
         [SerializeField] UnityEngine.UI.Button endLeaveButton;
 
+        [Header("Sound")]
+        [SerializeField] UnityEngine.UI.Button musicButton;
+        [SerializeField] UnityEngine.UI.Button effectsButton;
+
+        [Header("Role card")]
+        [SerializeField] GameObject roleCard;
+        [SerializeField] UnityEngine.UI.Image roleImage;
+        [SerializeField] TMP_Text roleTitle;
+        [SerializeField] TMP_Text roleBody;
+        [SerializeField] UnityEngine.UI.Button roleOkButton;
+        [SerializeField] Sprite heisterArt;
+        [SerializeField] Sprite traitorArt;
+        [SerializeField] Sprite policeArt;
+
         [Header("Toast")]
         [SerializeField] TMP_Text toastText;
 
@@ -87,6 +103,10 @@ namespace CrookedCop.UI
             rematchButton.onClick.AddListener(() => _ = game.Rematch());
             endLeaveButton.onClick.AddListener(() => _ = game.Leave());
 
+            roleOkButton.onClick.AddListener(() => roleCard.SetActive(false));
+            musicButton.onClick.AddListener(() => { var s = SoundDirector.Instance; if (s != null) s.SetMusic(!s.Music); });
+            effectsButton.onClick.AddListener(() => { var s = SoundDirector.Instance; if (s != null) s.SetEffects(!s.Effects); });
+
             nameInput.text = PlayerPrefs.GetString(NameKey, "");
             nameInput.onEndEdit.AddListener(n => { PlayerPrefs.SetString(NameKey, n); PlayerPrefs.Save(); });
             codeInput.onValidateInput = (text, index, c) => char.IsLetter(c) && text.Length < 4 ? char.ToUpperInvariant(c) : '\0';
@@ -97,7 +117,46 @@ namespace CrookedCop.UI
             game.StateChanged += _ => Redraw();
             game.Changed += Redraw;
             game.Message += ShowToast;
+            game.RoleDealt += ShowRole;
+            if (SoundDirector.Instance != null) SoundDirector.Instance.Changed += DrawSound;
+            DrawSound();
             Redraw();
+        }
+
+        void DrawSound()
+        {
+            var s = SoundDirector.Instance;
+            musicButton.GetComponentInChildren<TMP_Text>().text = s == null || s.Music ? "♪ On" : "♪ Off";
+            effectsButton.GetComponentInChildren<TMP_Text>().text = s == null || s.Effects ? "FX On" : "FX Off";
+        }
+
+        // The role card when roles are dealt (the web's RoleReveal).
+        void ShowRole(Role role)
+        {
+            var v = game.View;
+            switch (role)
+            {
+                case Role.Heister:
+                    roleImage.sprite = heisterArt;
+                    roleTitle.text = "You are a Heister";
+                    roleBody.text = "Everyone knows who you are, but not where you are. Grab at least half of the Artifacts and escape through an Exit Station before time runs out.";
+                    var partner = v?.Players.FirstOrDefault(p => p.Role == Role.Heister && p.Id != v.Me);
+                    if (partner != null) roleBody.text += $"\nYour partner is <b>{partner.Name}</b> ({partner.Label}). Use the Heisters chat.";
+                    break;
+                case Role.Traitor:
+                    roleImage.sprite = traitorArt;
+                    roleTitle.text = "You are the Crooked Cop";
+                    roleBody.text = "Act like a loyal officer. After each turn you'll get a tip-off with the Heisters' exact locations. Feed the team believable lies and don't get voted out.";
+                    break;
+                case Role.Police:
+                    roleImage.sprite = policeArt;
+                    roleTitle.text = "You are a Cop";
+                    roleBody.text = "Track the Heisters with searches and clues, arrest both of them, and watch out: one of your fellow officers is lying to you.";
+                    break;
+                default:
+                    return;
+            }
+            roleCard.SetActive(true);
         }
 
         public void ShowToast(string msg)
@@ -124,6 +183,8 @@ namespace CrookedCop.UI
             lobbyPanel.SetActive(s == RunState.Lobby);
             hudPanel.SetActive(s == RunState.Playing || s == RunState.Ended);
             endPanel.SetActive(s == RunState.Ended);
+            chatPanel.SetActive(s != RunState.Home);
+            if (s == RunState.Home || s == RunState.Lobby) roleCard.SetActive(false);
 
             var v = game.View;
             if (v == null) return;
@@ -140,14 +201,14 @@ namespace CrookedCop.UI
             {
                 var seat = game.Seats.TryGetValue(p.Id, out var n) ? n : -1;
                 sb.Append($"<color=#{ColorUtility.ToHtmlStringRGB(Palette.Seat(seat))}>●</color> {p.Name}");
-                if (p.IsHost) sb.Append(" <color=#8C93A8>(host)</color>");
-                if (p.Id == v.Me) sb.Append(" <color=#8C93A8>(you)</color>");
+                if (p.IsHost) sb.Append(" <color=#9AA3B2>(host)</color>");
+                if (p.Id == v.Me) sb.Append(" <color=#9AA3B2>(you)</color>");
                 sb.AppendLine();
             }
             lobbyPlayers.text = sb.ToString();
             var seated = v.Players.Count(p => !p.WantsSpectate);
             lobbyHint.text = seated < 4
-                ? $"Need {4 - seated} more to start (4 to 8 players). Share the code, or fill seats with bots:\n<color=#F2B134>npm run bots:online -- {v.Code} {4 - seated}</color>"
+                ? $"Need {4 - seated} more to start (4 to 8 players). Share the code, or fill seats with bots:\n<color=#D4A24C>npm run bots:online -- {v.Code} {4 - seated}</color>"
                 : game.IsHost ? "Everyone's here. Start when ready." : "Waiting for the host to start.";
             startButton.gameObject.SetActive(game.IsHost);
             startButton.interactable = seated >= 4;
@@ -172,15 +233,15 @@ namespace CrookedCop.UI
             var env = new StringBuilder();
             foreach (var e in (v.Envelopes ?? new System.Collections.Generic.List<Envelope>()).OrderByDescending(e => e.Round).Take(4))
             {
-                env.AppendLine($"<b><color=#F2B134>{e.Title}</color></b> <color=#8C93A8>· round {e.Round}</color>");
+                env.AppendLine($"<b><color=#D4A24C>{e.Title}</color></b> <color=#9AA3B2>· round {e.Round}</color>");
                 foreach (var line in e.Lines ?? new System.Collections.Generic.List<string>()) env.AppendLine(line);
                 env.AppendLine();
             }
-            envelopesText.text = env.Length > 0 ? env.ToString().TrimEnd() : "<color=#8C93A8>No envelopes yet.</color>";
+            envelopesText.text = env.Length > 0 ? env.ToString().TrimEnd() : "<color=#9AA3B2>No envelopes yet.</color>";
 
             var log = new StringBuilder();
             foreach (var l in (v.Log ?? new System.Collections.Generic.List<LogEntry>()).Skip(Mathf.Max(0, (v.Log?.Count ?? 0) - 7)))
-                log.AppendLine($"<color=#8C93A8>R{l.Round}</color> {l.Text}");
+                log.AppendLine($"<color=#9AA3B2>R{l.Round}</color> {l.Text}");
             logText.text = log.ToString().TrimEnd();
 
             hoverText.text = game.HoveredStation != null ? Moves.StationLabel(game.Map, game.HoveredStation) : "";
@@ -191,6 +252,14 @@ namespace CrookedCop.UI
             var can = game.CanChoose(m);
             b.gameObject.SetActive(can);
             var selected = game.Mode == m;
+            // Card buttons (Express, Search, Arrest) show their art and a gold frame when chosen.
+            var frame = b.GetComponent<UnityEngine.UI.Outline>();
+            if (frame != null)
+            {
+                frame.enabled = selected;
+                b.transform.localScale = Vector3.one * (selected ? 1.06f : 1f);
+                return;
+            }
             b.image.color = selected ? Palette.ButtonPrimary : Palette.Button;
             b.GetComponentInChildren<TMP_Text>().color = selected ? Palette.InkOnAccent : Palette.Ink;
         }
@@ -262,9 +331,9 @@ namespace CrookedCop.UI
 
         string Hint(string s) => game.Mode switch
         {
-            PickMode.Express => s + " <color=#F2B134>Express: up to 5 stops.</color>",
-            PickMode.Search => s + " <color=#19D3C5>Search: sweeps the area around it.</color>",
-            PickMode.Arrest => s + " <color=#FF5F57>Arrest: catches every Heister there.</color>",
+            PickMode.Express => s + " <color=#D4A24C>Express: up to 5 stops.</color>",
+            PickMode.Search => s + " <color=#4AA3FF>Search: sweeps the area around it.</color>",
+            PickMode.Arrest => s + " <color=#FF4D4D>Arrest: catches every Heister there.</color>",
             _ => s,
         };
     }

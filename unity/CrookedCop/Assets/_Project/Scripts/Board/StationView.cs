@@ -1,4 +1,6 @@
-// One station on the board: its disc, label, pick collider, and the rings that mark it.
+// One station on the board, drawn like the web board (Board.tsx): the station or interchange tile,
+// the yellow exit ring, a dashed mark ring while it can be picked, the Artifact icon and the
+// upper-case name. A generous invisible collider makes it easy to tap on a phone.
 using CrookedCop.Core;
 using TMPro;
 using UnityEngine;
@@ -7,102 +9,138 @@ namespace CrookedCop.Board
 {
     public class StationView : MonoBehaviour
     {
+        // Where a name sits relative to its station, in board units: dx, dy (y down), alignment
+        // (src/game/geometry.ts LABEL_OFFSET; dy is the text baseline).
+        static (float dx, float dy, int align) LabelOffset(string side)
+        {
+            switch (side)
+            {
+                case "n": return (0, -26, 0);
+                case "s": return (0, 38, 0);
+                case "w": return (-26, 6, -1);
+                case "ne": return (20, -22, 1);
+                case "nw": return (-20, -22, -1);
+                case "se": return (20, 34, 1);
+                case "sw": return (-20, 34, -1);
+                default: return (26, 6, 1); // e
+            }
+        }
+
         public string Id { get; private set; }
 
-        BoardView board;
-        GameObject mark;
-        GameObject exitRing;
-        GameObject artifact;
-        Transform disc;
-        float radius;
-        bool hover;
+        SpriteRenderer mark, hoverFill, exitRing, artifact;
+        TextMeshPro artifactCount;
+        bool hover, marked;
+        Color markColor;
+        float markIn = 1f;
 
-        public void Build(BoardView b, Station s, float r)
+        public void Build(BoardView board, Station s)
         {
-            board = b;
             Id = s.Id;
-            radius = r;
-
-            disc = Prim(PrimitiveType.Cylinder, "Disc", new Vector3(r * 2, 0.05f, r * 2), new Vector3(0, 0.07f, 0), b.StationMaterial).transform;
 
             // A generous, invisible pick target, so stations are easy to tap on a phone.
             var pick = gameObject.AddComponent<SphereCollider>();
-            pick.radius = Mathf.Max(r * 1.6f, 0.3f);
-            pick.center = new Vector3(0, 0.1f, 0);
+            pick.radius = 0.32f;
 
-            mark = Prim(PrimitiveType.Cylinder, "Mark", new Vector3(r * 2 + 0.16f, 0.02f, r * 2 + 0.16f), new Vector3(0, 0.05f, 0), b.MarkMaterial);
-            mark.SetActive(false);
+            BoardView.Flat(transform, "Tile", BoardView.Art(s.Interchange ? "tiles/interchange" : "tiles/station"), BoardView.OrderStation);
 
-            exitRing = Prim(PrimitiveType.Cylinder, "ExitRing", new Vector3(r * 2 + 0.34f, 0.015f, r * 2 + 0.34f), new Vector3(0, 0.035f, 0),
-                b.Tinted(b.MarkMaterial, Palette.Accent, 1.2f));
-            exitRing.SetActive(s.Exit);
+            exitRing = BoardView.Flat(transform, "ExitRing", BoardView.Art("tiles/exit-station"), BoardView.OrderExit);
+            exitRing.gameObject.SetActive(s.Exit);
 
-            artifact = Prim(PrimitiveType.Cube, "Artifact", Vector3.one * 0.13f, new Vector3(0, 0.3f, 0), b.Tinted(b.PawnMaterial, Palette.Accent, 2.2f));
-            artifact.transform.localRotation = Quaternion.Euler(45, 0, 45);
-            artifact.SetActive(false);
+            hoverFill = BoardView.Flat(transform, "Hover", BoardView.Art("tokens/disc"), BoardView.OrderMark - 1, new Color(1, 1, 1, 0.13f));
+            hoverFill.gameObject.SetActive(false);
+            mark = BoardView.Flat(transform, "Mark", BoardView.Art("tokens/ring-dashed"), BoardView.OrderMark);
+            mark.gameObject.SetActive(false);
 
-            AddLabel(s);
+            artifact = BoardView.Flat(transform, "Artifact", BoardView.Art("tiles/artifact-icon"), BoardView.OrderArtifact);
+            artifact.transform.localScale = Vector3.one * (0.30f / 1.28f); // 30 board units across
+            artifact.transform.localPosition = new Vector3(0, 0.002f, 0);
+            artifact.gameObject.SetActive(false);
+            artifactCount = board.FlatText(transform, "ArtifactCount", "", 16, Palette.Accent, BoardView.OrderArtifact + 1);
+            artifactCount.alignment = TextAlignmentOptions.BaselineLeft;
+            artifactCount.rectTransform.pivot = new Vector2(0f, 0.5f);
+            artifactCount.transform.localPosition = new Vector3(0.14f, 0.003f, 0.10f);
+            artifactCount.outlineWidth = 0.2f;
+            artifactCount.outlineColor = Palette.Board;
+
+            AddLabel(board, s);
         }
 
-        GameObject Prim(PrimitiveType type, string name, Vector3 scale, Vector3 pos, Material mat)
+        void AddLabel(BoardView board, Station s)
         {
-            var go = GameObject.CreatePrimitive(type);
-            go.name = name;
-            go.transform.SetParent(transform, false);
-            go.transform.localScale = scale;
-            go.transform.localPosition = pos;
-            go.GetComponent<Renderer>().sharedMaterial = mat;
-            Destroy(go.GetComponent<Collider>());
-            return go;
-        }
+            var size = s.FontSize ?? (s.Major ? 24f : 15f);
+            var tmp = board.FlatText(transform, "Label", s.Name.ToUpperInvariant(), size, Palette.Ink, BoardView.OrderLabel);
+            tmp.fontStyle = FontStyles.Bold;
+            tmp.outlineWidth = 0.22f;          // the web's 5-unit board-colour stroke behind each letter
+            tmp.outlineColor = Palette.Board;
 
-        void AddLabel(Station s)
-        {
-            var go = new GameObject("Label");
-            go.transform.SetParent(transform, false);
-            var tmp = go.AddComponent<TextMeshPro>();
-            if (board.LabelFont != null) tmp.font = board.LabelFont;
-            tmp.text = s.Name;
-            tmp.fontSize = (s.FontSize ?? (s.Major ? 24f : 15f)) * 0.12f;
-            tmp.color = s.Major ? Palette.Ink : Palette.InkSoft;
-            tmp.fontStyle = s.Major ? FontStyles.Bold : FontStyles.Normal;
-            tmp.textWrappingMode = TextWrappingModes.NoWrap;
-            tmp.rectTransform.sizeDelta = new Vector2(4f, 0.6f);
-
-            // Lay the text flat on the board, beside the station on the slide's label side.
-            go.transform.localRotation = Quaternion.Euler(90, 0, 0);
-            var d = radius + 0.12f;
+            var (dx, dy, align) = LabelOffset(s.Label ?? "e");
+            // The offsets were tuned for the default sizes; keep bigger text clear of the tile (StationLabels.tsx).
+            var grow = size - (s.Major ? 24f : 15f);
             var side = s.Label ?? "e";
-            var off = Vector3.zero;
-            if (side.Contains("n")) off.z += d;
-            if (side.Contains("s")) off.z -= d;
-            if (side.Contains("e")) off.x += d;
-            if (side.Contains("w")) off.x -= d;
-            tmp.alignment = side.Contains("e") ? TextAlignmentOptions.Left
-                : side.Contains("w") ? TextAlignmentOptions.Right : TextAlignmentOptions.Center;
-            tmp.rectTransform.pivot = new Vector2(side.Contains("e") ? 0f : side.Contains("w") ? 1f : 0.5f, 0.5f);
-            if (s.LabelOffset != null) off += new Vector3(s.LabelOffset.X, 0, -s.LabelOffset.Y) * BoardView.Scale;
-            go.transform.localPosition = off + new Vector3(0, 0.02f, 0);
+            var shiftY = side.StartsWith("s") ? grow * 0.75f : side == "e" || side == "w" ? grow * 0.35f : 0f;
+            var x = dx * (s.Major ? 1.15f : 1f) + (s.LabelOffset?.X ?? 0f);
+            var y = dy + shiftY + (s.LabelOffset?.Y ?? 0f);
+
+            tmp.alignment = align < 0 ? TextAlignmentOptions.BaselineRight : align > 0 ? TextAlignmentOptions.BaselineLeft : TextAlignmentOptions.Baseline;
+            tmp.rectTransform.pivot = new Vector2(align < 0 ? 1f : align > 0 ? 0f : 0.5f, 0.5f);
+            tmp.transform.localPosition = new Vector3(x * BoardView.Scale, 0.004f, -y * BoardView.Scale);
+            if (s.LabelAngle is float deg) tmp.transform.localRotation = Quaternion.Euler(90f, deg, 0f);
         }
 
-        public void SetMark(Color? c)
+        // c: the mark's colour, or null to clear. faint: the softer ring of a start pick.
+        public void SetMark(Color? c, bool faint)
         {
-            mark.SetActive(c.HasValue);
-            if (c.HasValue) mark.GetComponent<Renderer>().sharedMaterial = board.Tinted(board.MarkMaterial, c.Value, 1.4f);
+            var was = marked;
+            marked = c.HasValue;
+            mark.gameObject.SetActive(marked);
+            if (!marked) { hoverFill.gameObject.SetActive(false); return; }
+            markColor = c.Value;
+            if (faint) markColor.a = 0.55f;
+            if (!was) markIn = 0f; // pop in, like the web's ring-in
+            UpdateMarkLook();
         }
 
-        public void SetExit(bool on) => exitRing.SetActive(on);
-        public void SetArtifact(bool on) => artifact.SetActive(on);
-        public void SetHover(bool on) => hover = on;
+        public void SetExit(bool on) => exitRing.gameObject.SetActive(on);
+
+        public void SetArtifacts(int n)
+        {
+            artifact.gameObject.SetActive(n > 0);
+            artifactCount.text = n > 1 ? $"×{n}" : "";
+        }
+
+        public void SetHover(bool on)
+        {
+            hover = on;
+            if (marked) UpdateMarkLook();
+        }
+
+        // Hovering a pickable station fills its ring and makes it solid (.station.clickable:hover).
+        void UpdateMarkLook()
+        {
+            mark.sprite = BoardView.Art(hover ? "tokens/ring" : "tokens/ring-dashed");
+            mark.color = markColor;
+            hoverFill.gameObject.SetActive(hover);
+        }
 
         void Update()
         {
-            // Hovered stations lift a little; Artifacts turn slowly.
-            var target = hover ? 0.11f : 0.07f;
-            var p = disc.localPosition;
-            p.y = Mathf.Lerp(p.y, target, Time.deltaTime * 12f);
-            disc.localPosition = p;
-            if (artifact.activeSelf) artifact.transform.Rotate(0, 40f * Time.deltaTime, 0, Space.World);
+            if (!marked) return;
+            // The dashed ring turns slowly (one turn per 6 s) and pops in when it appears.
+            if (!hover) mark.transform.Rotate(0f, 0f, -60f * Time.deltaTime, Space.Self);
+            if (markIn < 1f)
+            {
+                markIn = Mathf.Min(1f, markIn + Time.deltaTime / 0.25f);
+                var k = 0.6f + 0.4f * (1f - Mathf.Pow(1f - markIn, 3f));
+                mark.transform.localScale = Vector3.one * k;
+            }
+        }
+
+        void LateUpdate()
+        {
+            // The exit ring breathes (.exit-ring's exit-glow).
+            if (exitRing.gameObject.activeSelf)
+                exitRing.color = new Color(1, 1, 1, 0.75f + 0.25f * Mathf.Sin(Time.time * Mathf.PI * 2f / 2.4f));
         }
     }
 }

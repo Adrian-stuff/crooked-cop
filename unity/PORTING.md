@@ -68,22 +68,31 @@ The scene is generated: after changing the HUD layout or materials, run **Crooke
 
 | Piece | Script |
 | --- | --- |
-| Board, line tubes, stations, marks | `Scripts/Board/BoardView.cs`, `StationView.cs` |
-| Pawns, hop animation, name tags | `Scripts/Board/PawnView.cs` |
-| Tap/drag/pinch/scroll camera control (mouse and touch) | `Scripts/Board/BoardInput.cs` + Cinemachine `BoardCam` |
+| Board, rails, stations, marks: the web's own art laid flat (`Resources/Board/`) | `Scripts/Board/BoardView.cs`, `StationView.cs` |
+| Tokens (shield / diamond like `Token.tsx`), slide animation, name tags | `Scripts/Board/PawnView.cs` |
+| Token sprites, generated from the `Token.tsx` shapes | **Crooked Cop → Generate Token Art** (`Editor/TokenArt.cs`) |
+| Import settings for board and UI art | `Editor/ArtImporter.cs` |
+| Tap/drag/pinch/scroll camera, follows your own token ("Me" recentres) | `Scripts/Board/BoardInput.cs` + Cinemachine `BoardCam` |
+| Music, chime, timer ticks, role stingers (offline port of `sound.ts`) | `Scripts/Audio/Synth.cs`, `SoundBank.cs`, `SoundDirector.cs` |
+| Chat: All / Police / Heisters / DM tabs, unread counts | `Scripts/UI/ChatUI.cs` |
+| Role card on deal | `Scripts/UI/GameUI.cs` |
 | Turn rules for highlighting (port of `selection.ts`) | `Scripts/Core/Moves.cs` |
 | Screens and taps → actions | `Scripts/GameController.cs` |
 | Home, Lobby, HUD, End screens | `Scripts/UI/GameUI.cs` (uGUI + TextMeshPro) |
 
 ### Still to build
 
-- Ultimate, Stealth and Sabotage buttons, accusation voting, chat, lobby settings screen, round track.
-- Sound, a title/settings shell, telemetry.
+- Ultimate, Stealth and Sabotage buttons, accusation voting, lobby settings screen, round track.
+- Volume slider, a settings shell, telemetry. Fonts are still LiberationSans (the web uses Lilita One and Inter).
 - Facilitator mode (needs a C# engine) and the table display.
 - WebGL: `RealtimeTopic` uses `System.Net.WebSockets`, which WebGL lacks. A WebGL build needs a small
   JavaScript WebSocket bridge behind the same events.
 
-### Editor note
+### Editor notes
+
+The project renders in linear colour, so even slightly transparent panels let bright text behind them
+show through strongly. Keep HUD panels opaque.
+
 
 Scripts don't survive a recompile during Play mode (the session drops its connection). Stop Play before
 editing, or set **Preferences → General → Script Changes While Playing → Recompile After Finished Playing**.
@@ -104,7 +113,7 @@ editing, or set **Preferences → General → Script Changes While Playing → R
 | `screens/Home.tsx`, `Lobby.tsx`, `GameScreen.tsx` | Scenes or UI states: Home, Lobby, Game |
 | `screens/TableLobby.tsx`, `TableScreen.tsx`, `net/useTableGame.ts` | Facilitator mode (needs the C# engine) |
 | `screens/DisplayScreen.tsx`, `CopsScreen.tsx`, `net/tableLink.ts` | Table display and Cops device, linked by Realtime broadcast |
-| `game/sound.ts`, `SoundControl.tsx` | AudioMixer + clips (the web version synthesises its sounds, so these need recording or sourcing) |
+| `game/sound.ts`, `SoundControl.tsx` | `Scripts/Audio/`: the same recipes rendered into AudioClips at startup |
 | `net/useSupabaseGame.ts` | `GameApi` + Realtime + a `GameSession` MonoBehaviour that holds the latest `View` and raises events |
 | `editor/MapEditor.tsx` | Stays on the web. Export to Unity with the script above |
 | `shared/botBrain.ts`, `server/bots.ts` | Keep using the Node bots to fill test rooms (`npm run bots:online -- CODE 3`) |

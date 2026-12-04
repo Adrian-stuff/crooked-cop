@@ -1,6 +1,7 @@
 // Pointer input on the board: tap or click a station to pick it, drag to pan, scroll or pinch to zoom.
 // Everything goes through Input System actions with pointer and touch bindings, so it works the same
-// with a mouse and on a phone. The camera is a Cinemachine orbital rig around a focus point.
+// with a mouse and on a phone. The camera is a Cinemachine orbital rig around a focus point, which
+// follows your own token until you drag the map; Recenter (or your next move) picks it up again.
 using System;
 using Unity.Cinemachine;
 using UnityEngine;
@@ -15,8 +16,10 @@ namespace CrookedCop.Board
         [SerializeField] Transform focus;               // what the camera orbits
         [SerializeField] CinemachineOrbitalFollow orbit;
         [SerializeField] float minRadius = 5f;
-        [SerializeField] float maxRadius = 21f;
+        [SerializeField] float maxRadius = 24f;
         [SerializeField] float tapPixels = 12f;          // more movement than this is a drag, not a tap
+        [SerializeField] float followRadius = 12f;       // how close the camera sits while following you
+        [SerializeField] float overviewRadius = 19f;     // the whole board
 
         public event Action<string> StationTapped;
         public event Action<string> StationHovered;      // null when the pointer leaves all stations
@@ -26,6 +29,8 @@ namespace CrookedCop.Board
         bool pressing, dragging, pressStartedOverUi;
         float pinchStart, radiusAtPinch;
         string hovered;
+        Vector3? followTarget;  // your token, when you have one on the board
+        bool following;
 
         public float Radius
         {
@@ -68,11 +73,28 @@ namespace CrookedCop.Board
 
         public void ZoomBy(float factor) => Radius = Radius * factor;
 
+        // Back to your token if you have one on the board, else the whole board.
         public void Recenter()
         {
-            if (focus != null) focus.position = Vector3.zero;
-            Radius = 16f;
+            if (followTarget.HasValue) { following = true; Radius = Mathf.Min(Radius, followRadius); }
+            else { following = false; if (focus != null) focus.position = Vector3.zero; Radius = overviewRadius; }
         }
+
+        // Where your token is (null: not on the board). follow: start following it now, e.g. after
+        // you move or when your turn starts; otherwise only an already-following camera tracks it.
+        public void SetFollowTarget(Vector3? target, bool follow)
+        {
+            var first = target.HasValue && !followTarget.HasValue;
+            followTarget = target;
+            if (!target.HasValue) { following = false; return; }
+            if (follow || first)
+            {
+                if (!following && first) Radius = followRadius;
+                following = true;
+            }
+        }
+
+        public bool Following => following;
 
         // Picks whatever station is under a screen point, or null.
         public string StationAt(Vector2 screen)
@@ -129,9 +151,13 @@ namespace CrookedCop.Board
             if (pressing && !pressStartedOverUi)
             {
                 if (!dragging && (pos - pressPos).magnitude > tapPixels) dragging = true;
-                if (dragging) Pan(pos - lastPos);
+                if (dragging) { following = false; Pan(pos - lastPos); }
             }
             lastPos = pos;
+
+            // Ease the focus toward your token; the orbital rig's damping smooths the rest.
+            if (following && followTarget.HasValue && focus != null)
+                focus.position = Vector3.Lerp(focus.position, followTarget.Value, 1f - Mathf.Exp(-6f * Time.deltaTime));
 
             var wheel = scroll.ReadValue<float>();
             if (Mathf.Abs(wheel) > 0.01f && !OverUi()) ZoomBy(wheel > 0 ? 0.9f : 1.1f);

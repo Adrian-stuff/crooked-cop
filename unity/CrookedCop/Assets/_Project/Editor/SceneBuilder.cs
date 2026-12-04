@@ -1,7 +1,9 @@
-// Builds Assets/_Project/Scenes/Main.unity from scratch: materials and post-processing from the
-// art bible (Palette.cs), lighting, the Cinemachine board camera, the board, and the uGUI screens.
+// Builds Assets/_Project/Scenes/Main.unity from scratch: post-processing, the Cinemachine board
+// camera, the board, sound, and the uGUI screens, in the colours of the art bible (Palette.cs) and
+// with the web client's art (Assets/_Project/Art, Resources/Board).
 // Run it from the menu (Crooked Cop > Rebuild Main Scene) or `CrookedCop.EditorTools.SceneBuilder.Build()`.
 // Rebuilding replaces the scene, so make scene changes here rather than by hand.
+using CrookedCop.Audio;
 using CrookedCop.Board;
 using CrookedCop.Core;
 using CrookedCop.Net;
@@ -29,29 +31,15 @@ namespace CrookedCop.EditorTools
         {
             if (TMP_Settings.defaultFontAsset == null) return "Import TMP Essentials first.";
 
-            var mats = BuildMaterials();
             var profile = BuildVolumeProfile();
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-            // ---------- Light and atmosphere ----------
+            // The board is flat art and needs no lights; the ambient colour only matters for strays.
             RenderSettings.skybox = null;
-            RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = Palette.AmbientSky;
-            RenderSettings.ambientEquatorColor = Palette.AmbientEquator;
-            RenderSettings.ambientGroundColor = Palette.AmbientGround;
-            RenderSettings.fog = true;
-            RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogColor = Palette.Table;
-            RenderSettings.fogStartDistance = 22f;
-            RenderSettings.fogEndDistance = 45f;
-
-            var key = new GameObject("Key Light").AddComponent<Light>();
-            key.type = LightType.Directional;
-            key.color = Palette.KeyLight;
-            key.intensity = 1.6f;
-            key.shadows = LightShadows.Soft;
-            key.transform.rotation = Quaternion.Euler(48f, -35f, 0f);
+            RenderSettings.ambientMode = AmbientMode.Flat;
+            RenderSettings.ambientLight = Color.white;
+            RenderSettings.fog = false;
 
             var volume = new GameObject("Global Volume").AddComponent<Volume>();
             volume.isGlobal = true;
@@ -67,7 +55,7 @@ namespace CrookedCop.EditorTools
             camGo.AddComponent<AudioListener>();
             var camData = camGo.AddComponent<UniversalAdditionalCameraData>();
             camData.renderPostProcessing = true;
-            camData.renderShadows = true;
+            camData.renderShadows = false;
             camGo.AddComponent<CinemachineBrain>();
 
             var focus = new GameObject("BoardFocus").transform;
@@ -75,14 +63,16 @@ namespace CrookedCop.EditorTools
             var vcam = new GameObject("BoardCam").AddComponent<CinemachineCamera>();
             vcam.Follow = focus;
             vcam.LookAt = focus;
-            vcam.Lens.FieldOfView = 40f;
+            vcam.Lens.FieldOfView = 35f;
             vcam.Lens.NearClipPlane = 0.1f;
             vcam.Lens.FarClipPlane = 80f;
             var orbit = vcam.gameObject.AddComponent<CinemachineOrbitalFollow>();
             orbit.OrbitStyle = CinemachineOrbitalFollow.OrbitStyles.Sphere;
-            orbit.Radius = 16f;
+            // Almost straight down, like the web's flat map, with just enough tilt to feel like a table.
+            orbit.Radius = 19f;
             orbit.HorizontalAxis.Value = 0f;
-            orbit.VerticalAxis.Value = 62f;
+            orbit.VerticalAxis.Range = new Vector2(-10f, 89f); // the default range stops at 45 degrees
+            orbit.VerticalAxis.Value = 78f;
             orbit.TrackerSettings.PositionDamping = new Vector3(0.35f, 0.35f, 0.35f);
             vcam.gameObject.AddComponent<CinemachineRotationComposer>().Damping = new Vector2(0.3f, 0.3f);
 
@@ -91,13 +81,15 @@ namespace CrookedCop.EditorTools
 
             var boardGo = new GameObject("Board");
             var board = boardGo.AddComponent<BoardView>();
-            SetRefs(board, ("boardMaterial", mats.board), ("stationMaterial", mats.station), ("lineMaterial", mats.line),
-                ("pawnMaterial", mats.pawn), ("markMaterial", mats.mark), ("labelFont", TMP_Settings.defaultFontAsset));
+            SetRefs(board, ("labelFont", TMP_Settings.defaultFontAsset));
             var input = boardGo.AddComponent<BoardInput>();
             SetRefs(input, ("board", board), ("focus", focus), ("orbit", orbit));
 
             var game = new GameObject("Game").AddComponent<GameController>();
             SetRefs(game, ("board", board), ("input", input));
+
+            var sound = new GameObject("Sound").AddComponent<SoundDirector>();
+            SetRefs(sound, ("game", game));
 
             var es = new GameObject("EventSystem");
             es.AddComponent<EventSystem>();
@@ -113,44 +105,7 @@ namespace CrookedCop.EditorTools
             return "Built " + ScenePath;
         }
 
-        // ---------- Materials and post-processing ----------
-
-        struct Mats { public Material board, station, line, pawn, mark; }
-
-        static Mats BuildMaterials()
-        {
-            var lit = GraphicsSettings.currentRenderPipeline.defaultMaterial;
-            Material Make(string name, Color c, float smooth, bool emissive)
-            {
-                var path = $"{Root}/Materials/{name}.mat";
-                var m = AssetDatabase.LoadAssetAtPath<Material>(path);
-                if (m == null)
-                {
-                    m = new Material(lit);
-                    AssetDatabase.CreateAsset(m, path);
-                }
-                m.SetColor("_BaseColor", c);
-                m.SetFloat("_Smoothness", smooth);
-                if (emissive)
-                {
-                    m.EnableKeyword("_EMISSION");
-                    m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
-                    m.SetColor("_EmissionColor", name == "M_Station" ? c * 0.35f : c);
-                }
-                EditorUtility.SetDirty(m);
-                return m;
-            }
-            var mats = new Mats
-            {
-                board = Make("M_Board", Palette.Board, 0.25f, false),
-                station = Make("M_Station", Palette.Station, 0.4f, true),
-                line = Make("M_LineGlow", Palette.Accent, 0.6f, true),
-                pawn = Make("M_Pawn", Palette.Station, 0.45f, true),
-                mark = Make("M_Mark", Palette.Candidate, 0.2f, true),
-            };
-            AssetDatabase.SaveAssets();
-            return mats;
-        }
+        // ---------- Post-processing ----------
 
         static VolumeProfile BuildVolumeProfile()
         {
@@ -161,17 +116,15 @@ namespace CrookedCop.EditorTools
             var profile = ScriptableObject.CreateInstance<VolumeProfile>();
             AssetDatabase.CreateAsset(profile, path);
 
-            var tone = profile.Add<Tonemapping>(true);
-            tone.mode.Override(TonemappingMode.ACES);
+            // Light touch: the web art already carries its own glow, so no tonemapping or colour
+            // grading (they would shift its colours); a soft bloom on the brightest whites and the
+            // web board's dark vignette.
             var bloom = profile.Add<Bloom>(true);
-            bloom.intensity.Override(0.7f);
-            bloom.threshold.Override(0.95f);
-            bloom.scatter.Override(0.65f);
+            bloom.intensity.Override(0.25f);
+            bloom.threshold.Override(1.0f);
+            bloom.scatter.Override(0.6f);
             var vignette = profile.Add<Vignette>(true);
-            vignette.intensity.Override(0.28f);
-            var color = profile.Add<ColorAdjustments>(true);
-            color.saturation.Override(12f);
-            color.contrast.Override(8f);
+            vignette.intensity.Override(0.25f);
             foreach (var c in profile.components) AssetDatabase.AddObjectToAsset(c, profile);
             EditorUtility.SetDirty(profile);
             AssetDatabase.SaveAssets();
@@ -205,6 +158,9 @@ namespace CrookedCop.EditorTools
             mask = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UIMask.psd"),
         };
 
+        static Sprite ArtSprite(string file) =>
+            AssetDatabase.LoadAssetAtPath<Sprite>($"{Root}/Art/{file}.png") ?? throw new System.Exception($"Missing {Root}/Art/{file}.png");
+
         static void BuildUi(GameController game, BoardInput input)
         {
             var canvasGo = new GameObject("UI");
@@ -220,14 +176,14 @@ namespace CrookedCop.EditorTools
 
             // Home
             var home = Panel(root, "HomePanel", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0, 0, 0, 0.35f));
-            var homeCard = Card(home, "Card", new Vector2(720, 640));
-            var title = Text(homeCard, "Title", "THE CROOKED COP", 60, Palette.Accent, FontStyles.Bold);
-            title.textWrappingMode = TextWrappingModes.NoWrap;
-            Place(title, 0.5f, 1f, new Vector2(0, -70), new Vector2(660, 80));
-            var sub = Text(homeCard, "Subtitle", "A hidden-role chase across the city's transit map.", 26, Palette.InkMuted);
-            Place(sub, 0.5f, 1f, new Vector2(0, -130), new Vector2(660, 40));
-            var nameIn = Input(homeCard, "NameInput", "Your name", new Vector2(0, -230));
-            var codeIn = Input(homeCard, "CodeInput", "Room code (to join)", new Vector2(0, -330));
+            var homeCard = Card(home, "Card", new Vector2(720, 800));
+            var logo = Img(homeCard, "Logo", ArtSprite("brand/logo-crooked-cop"));
+            Place(logo, 0.5f, 1f, new Vector2(0, -160), new Vector2(250, 250));
+            var sub = Text(homeCard, "Subtitle", "He swore to protect. He chose to betray.", 26, Palette.Accent);
+            sub.fontStyle = FontStyles.Italic;
+            Place(sub, 0.5f, 1f, new Vector2(0, -318), new Vector2(660, 40));
+            var nameIn = Input(homeCard, "NameInput", "Your name", new Vector2(0, -400));
+            var codeIn = Input(homeCard, "CodeInput", "Room code (to join)", new Vector2(0, -495));
             var create = Button(homeCard, "CreateButton", "Create room", true);
             Place(create, 0.5f, 0f, new Vector2(-150, 90), new Vector2(280, 88));
             var join = Button(homeCard, "JoinButton", "Join room", false);
@@ -235,7 +191,8 @@ namespace CrookedCop.EditorTools
 
             // Lobby
             var lobby = Panel(root, "LobbyPanel", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0, 0, 0, 0.35f));
-            var lobbyCard = Card(lobby, "Card", new Vector2(820, 760));
+            var lobbyCard = Card(lobby, "Card", new Vector2(780, 760));
+            ((RectTransform)lobbyCard).anchoredPosition = new Vector2(-180, 0);
             var roomLabel = Text(lobbyCard, "RoomLabel", "ROOM CODE", 24, Palette.InkMuted, FontStyles.Bold);
             Place(roomLabel, 0.5f, 1f, new Vector2(0, -60), new Vector2(700, 36));
             var code = Text(lobbyCard, "Code", "ABCD", 110, Palette.Accent, FontStyles.Bold);
@@ -245,7 +202,7 @@ namespace CrookedCop.EditorTools
             players.alignment = TextAlignmentOptions.TopLeft;
             Place(players, 0.5f, 1f, new Vector2(0, -400), new Vector2(620, 320));
             var hint = Text(lobbyCard, "Hint", "", 24, Palette.InkMuted);
-            Place(hint, 0.5f, 0f, new Vector2(0, 190), new Vector2(740, 90));
+            Place(hint, 0.5f, 0f, new Vector2(0, 190), new Vector2(700, 90));
             var start = Button(lobbyCard, "StartButton", "Start game", true);
             Place(start, 0.5f, 0f, new Vector2(-150, 80), new Vector2(280, 88));
             var lobbyLeave = Button(lobbyCard, "LeaveButton", "Leave", false);
@@ -268,35 +225,38 @@ namespace CrookedCop.EditorTools
             var hover = Text(hud, "Hover", "", 30, Palette.Accent, FontStyles.Bold);
             Place(hover, 0.5f, 1f, new Vector2(0, -205), new Vector2(900, 44));
 
-            var envPanel = Panel(hud, "EnvelopesPanel", new Vector2(1, 0.5f), new Vector2(1, 0.5f), Vector2.zero, Vector2.zero, Palette.Panel);
-            Place(envPanel, 1f, 0.5f, new Vector2(-32, 30), new Vector2(520, 560), new Vector2(1, 0.5f));
+            // Right column: envelopes above, chat (built below, shared with the lobby) underneath.
+            var envPanel = Panel(hud, "EnvelopesPanel", new Vector2(1, 1), new Vector2(1, 1), Vector2.zero, Vector2.zero, Palette.Panel);
+            Place(envPanel, 1f, 1f, new Vector2(-32, -190), new Vector2(512, 330), new Vector2(1, 1));
             var envHead = Text(envPanel, "Heading", "YOUR ENVELOPES", 22, Palette.InkMuted, FontStyles.Bold);
             envHead.alignment = TextAlignmentOptions.Left;
-            Place(envHead, 0f, 1f, new Vector2(24, -30), new Vector2(470, 32), new Vector2(0, 0.5f));
-            var envelopes = Text(envPanel, "Envelopes", "", 22, Palette.Ink);
+            Place(envHead, 0f, 1f, new Vector2(24, -28), new Vector2(460, 32), new Vector2(0, 0.5f));
+            var envelopes = Text(envPanel, "Envelopes", "", 21, Palette.InkSoft);
             envelopes.alignment = TextAlignmentOptions.TopLeft;
             envelopes.overflowMode = TextOverflowModes.Ellipsis;
-            Place(envelopes, 0.5f, 0.5f, new Vector2(0, -24), new Vector2(472, 488));
+            Place(envelopes, 0.5f, 0.5f, new Vector2(0, -20), new Vector2(464, 270));
 
             var logPanel = Panel(hud, "LogPanel", Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero, Palette.Panel);
-            Place(logPanel, 0f, 0f, new Vector2(32, 200), new Vector2(560, 300), new Vector2(0, 0));
+            Place(logPanel, 0f, 0f, new Vector2(32, 250), new Vector2(540, 290), new Vector2(0, 0));
             var logHead = Text(logPanel, "Heading", "DISPATCH LOG", 22, Palette.InkMuted, FontStyles.Bold);
             logHead.alignment = TextAlignmentOptions.Left;
-            Place(logHead, 0f, 1f, new Vector2(24, -30), new Vector2(500, 32), new Vector2(0, 0.5f));
-            var log = Text(logPanel, "Log", "", 20, Palette.Ink);
+            Place(logHead, 0f, 1f, new Vector2(24, -28), new Vector2(490, 32), new Vector2(0, 0.5f));
+            var log = Text(logPanel, "Log", "", 20, Palette.InkSoft);
             log.alignment = TextAlignmentOptions.BottomLeft;
             log.overflowMode = TextOverflowModes.Truncate;
-            Place(log, 0.5f, 0.5f, new Vector2(0, -20), new Vector2(512, 236));
+            Place(log, 0.5f, 0.5f, new Vector2(0, -18), new Vector2(492, 232));
 
             // The turn line sits on its own pill, so it stays readable over any part of the board.
             var turnPill = Panel(hud, "TurnPill", new Vector2(0.5f, 0), new Vector2(0.5f, 0), Vector2.zero, Vector2.zero, Palette.Panel);
-            Place(turnPill, 0.5f, 0f, new Vector2(0, 170), new Vector2(1100, 64));
-            var turn = Text(turnPill, "Turn", "", 30, Palette.Ink, FontStyles.Bold);
-            Place(turn, 0.5f, 0.5f, Vector2.zero, new Vector2(1060, 56));
+            Place(turnPill, 0.5f, 0f, new Vector2(-150, 200), new Vector2(1000, 60));
+            var turn = Text(turnPill, "Turn", "", 28, Palette.Ink, FontStyles.Bold);
+            Place(turn, 0.5f, 0.5f, Vector2.zero, new Vector2(960, 54));
 
+            // Action bar: Move and the finish button as buttons, Express / Search / Arrest as the
+            // web's action cards.
             var bar = new GameObject("ActionBar", typeof(RectTransform)).GetComponent<RectTransform>();
             bar.SetParent(hud, false);
-            Place(bar, 0.5f, 0f, new Vector2(0, 80), new Vector2(1240, 100));
+            Place(bar, 0.5f, 0f, new Vector2(-150, 90), new Vector2(1100, 130));
             var layout = bar.gameObject.AddComponent<UnityEngine.UI.HorizontalLayoutGroup>();
             layout.spacing = 16;
             layout.childAlignment = TextAnchor.MiddleCenter;
@@ -305,43 +265,88 @@ namespace CrookedCop.EditorTools
             UnityEngine.UI.Button BarButton(string n, string label, bool primary)
             {
                 var b = Button(bar, n, label, primary);
-                b.sizeDelta = new Vector2(220, 92);
+                b.sizeDelta = new Vector2(190, 92);
                 return b.GetComponent<UnityEngine.UI.Button>();
             }
+            UnityEngine.UI.Button CardButton(string n, string card, string label)
+            {
+                var b = Button(bar, n, label, false);
+                b.sizeDelta = new Vector2(190, 122);
+                var btn = b.GetComponent<UnityEngine.UI.Button>();
+                btn.image.sprite = ArtSprite("cards/" + card);
+                btn.image.type = UnityEngine.UI.Image.Type.Simple;
+                btn.image.preserveAspect = true;
+                btn.image.color = Color.white;
+                btn.GetComponentInChildren<TextMeshProUGUI>().gameObject.SetActive(false); // the card has its title
+                var frame = b.gameObject.AddComponent<UnityEngine.UI.Outline>();
+                frame.effectColor = Palette.Accent;
+                frame.effectDistance = new Vector2(5, -5);
+                frame.enabled = false;
+                return btn;
+            }
             var move = BarButton("MoveButton", "Move", false);
-            var express = BarButton("ExpressButton", "Express", false);
-            var search = BarButton("SearchButton", "Search", false);
-            var arrest = BarButton("ArrestButton", "Arrest", false);
+            var express = CardButton("ExpressButton", "card-express", "Express");
+            var search = CardButton("SearchButton", "card-search", "Search");
+            var arrest = CardButton("ArrestButton", "card-arrest", "Arrest");
             var finish = BarButton("FinishButton", "End turn", true);
 
+            // Camera controls, on the left above the log.
             var zoomIn = Button(hud, "ZoomIn", "+", false);
-            Place(zoomIn, 1f, 0f, new Vector2(-32, 290), new Vector2(88, 88), new Vector2(1, 0));
+            Place(zoomIn, 0f, 0f, new Vector2(32, 750), new Vector2(80, 70), new Vector2(0, 0));
             var zoomOut = Button(hud, "ZoomOut", "−", false);
-            Place(zoomOut, 1f, 0f, new Vector2(-32, 190), new Vector2(88, 88), new Vector2(1, 0));
-            var center = Button(hud, "Recenter", "◎", false);
-            Place(center, 1f, 0f, new Vector2(-32, 90), new Vector2(88, 88), new Vector2(1, 0));
+            Place(zoomOut, 0f, 0f, new Vector2(32, 670), new Vector2(80, 70), new Vector2(0, 0));
+            var center = Button(hud, "Recenter", "Me", false);
+            Place(center, 0f, 0f, new Vector2(32, 590), new Vector2(80, 70), new Vector2(0, 0));
+            center.GetComponentInChildren<TextMeshProUGUI>().fontSize = 26;
 
             // End
             var end = Panel(hud, "EndPanel", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0, 0, 0, 0.55f));
-            var endCard = Card(end, "Card", new Vector2(860, 520));
+            var endCard = Card(end, "Card", new Vector2(800, 520));
+            ((RectTransform)endCard).anchoredPosition = new Vector2(-180, 0);
             var endTitle = Text(endCard, "Title", "", 64, Palette.Accent, FontStyles.Bold);
-            Place(endTitle, 0.5f, 1f, new Vector2(0, -90), new Vector2(800, 90));
+            Place(endTitle, 0.5f, 1f, new Vector2(0, -90), new Vector2(760, 90));
             var endReason = Text(endCard, "Reason", "", 30, Palette.Ink);
-            Place(endReason, 0.5f, 0.5f, new Vector2(0, 10), new Vector2(760, 200));
+            Place(endReason, 0.5f, 0.5f, new Vector2(0, 10), new Vector2(720, 200));
             var rematch = Button(endCard, "RematchButton", "Play again", true);
             Place(rematch, 0.5f, 0f, new Vector2(-150, 80), new Vector2(280, 88));
             var endLeave = Button(endCard, "LeaveButton", "Leave", false);
             Place(endLeave, 0.5f, 0f, new Vector2(150, 80), new Vector2(280, 88));
 
+            // Chat: the right column, in the lobby and during and after the game.
+            var chatPanel = BuildChat(root, game);
+
+            // Sound toggles, top right on every screen.
+            var musicBtn = Button(root, "MusicButton", "♪ On", false);
+            Place(musicBtn, 1f, 1f, new Vector2(-220, -50), new Vector2(130, 64), new Vector2(1, 0.5f));
+            musicBtn.GetComponentInChildren<TextMeshProUGUI>().fontSize = 24;
+            var fxBtn = Button(root, "EffectsButton", "FX On", false);
+            Place(fxBtn, 1f, 1f, new Vector2(-360, -50), new Vector2(130, 64), new Vector2(1, 0.5f));
+            fxBtn.GetComponentInChildren<TextMeshProUGUI>().fontSize = 24;
+
+            // Role card, shown when roles are dealt (Panels.tsx RoleReveal).
+            var roleCard = Panel(root, "RoleCard", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0, 0, 0, 0.6f));
+            var rc = Card(roleCard, "Card", new Vector2(700, 800));
+            var roleImg = Img(rc, "Art", ArtSprite("roles/role-cop-01"));
+            roleImg.preserveAspect = true;
+            Place(roleImg, 0.5f, 1f, new Vector2(0, -230), new Vector2(620, 398));
+            var roleTitle = Text(rc, "Title", "", 46, Palette.Accent, FontStyles.Bold);
+            Place(roleTitle, 0.5f, 1f, new Vector2(0, -475), new Vector2(640, 60));
+            var roleBody = Text(rc, "Body", "", 26, Palette.InkSoft);
+            Place(roleBody, 0.5f, 1f, new Vector2(0, -590), new Vector2(620, 160));
+            var roleOk = Button(rc, "OkButton", "Got it", true);
+            Place(roleOk, 0.5f, 0f, new Vector2(0, 60), new Vector2(260, 80));
+            roleCard.gameObject.SetActive(false);
+
             // Toast (above everything)
             var toast = Panel(root, "Toast", new Vector2(0.5f, 0), new Vector2(0.5f, 0), Vector2.zero, Vector2.zero, Palette.PanelSolid);
-            Place(toast, 0.5f, 0f, new Vector2(0, 250), new Vector2(1000, 70));
+            Place(toast, 0.5f, 0f, new Vector2(-150, 280), new Vector2(1000, 70));
             var toastText = Text(toast, "Text", "", 28, Palette.Ink);
             Place(toastText, 0.5f, 0.5f, Vector2.zero, new Vector2(960, 64));
             toast.gameObject.SetActive(false);
 
             SetRefs(ui, ("game", game), ("boardInput", input),
                 ("homePanel", home.gameObject), ("lobbyPanel", lobby.gameObject), ("hudPanel", hud.gameObject), ("endPanel", end.gameObject),
+                ("chatPanel", chatPanel.gameObject),
                 ("nameInput", nameIn), ("codeInput", codeIn),
                 ("createButton", create.GetComponent<UnityEngine.UI.Button>()), ("joinButton", join.GetComponent<UnityEngine.UI.Button>()),
                 ("lobbyCode", code), ("lobbyPlayers", players), ("lobbyHint", hint),
@@ -354,7 +359,93 @@ namespace CrookedCop.EditorTools
                 ("recenterButton", center.GetComponent<UnityEngine.UI.Button>()),
                 ("endTitle", endTitle), ("endReason", endReason),
                 ("rematchButton", rematch.GetComponent<UnityEngine.UI.Button>()), ("endLeaveButton", endLeave.GetComponent<UnityEngine.UI.Button>()),
+                ("musicButton", musicBtn.GetComponent<UnityEngine.UI.Button>()), ("effectsButton", fxBtn.GetComponent<UnityEngine.UI.Button>()),
+                ("roleCard", roleCard.gameObject), ("roleImage", roleImg), ("roleTitle", roleTitle), ("roleBody", roleBody),
+                ("roleOkButton", roleOk.GetComponent<UnityEngine.UI.Button>()),
+                ("heisterArt", ArtSprite("roles/role-heister-01")), ("traitorArt", ArtSprite("roles/role-crooked-01")), ("policeArt", ArtSprite("roles/role-cop-01")),
                 ("toastText", toastText));
+        }
+
+        // The chat panel: a row of channel tabs and a DM picker, the scrolling message list, and a message box.
+        static RectTransform BuildChat(Transform root, GameController game)
+        {
+            var panel = Panel(root, "ChatPanel", new Vector2(1, 0), new Vector2(1, 0), Vector2.zero, Vector2.zero, Palette.Panel);
+            Place(panel, 1f, 0f, new Vector2(-32, 250), new Vector2(512, 330), new Vector2(1, 0));
+            var chat = panel.gameObject.AddComponent<ChatUI>();
+
+            var tabs = new GameObject("Tabs", typeof(RectTransform)).GetComponent<RectTransform>();
+            tabs.SetParent(panel, false);
+            Place(tabs, 0.5f, 1f, new Vector2(0, -30), new Vector2(480, 44));
+            var row = tabs.gameObject.AddComponent<UnityEngine.UI.HorizontalLayoutGroup>();
+            row.spacing = 6;
+            row.childAlignment = TextAnchor.MiddleLeft;
+            row.childControlWidth = row.childControlHeight = false;
+            row.childForceExpandWidth = row.childForceExpandHeight = false;
+            var tab = Button(tabs, "TabTemplate", "All", false);
+            tab.sizeDelta = new Vector2(108, 40);
+            var tabText = tab.GetComponentInChildren<TextMeshProUGUI>();
+            tabText.fontSize = 20;
+            tabText.textWrappingMode = TextWrappingModes.NoWrap;
+
+            var dropGo = TMP_DefaultControls.CreateDropdown(UiResources);
+            dropGo.name = "DmPicker";
+            dropGo.transform.SetParent(tabs, false);
+            ((RectTransform)dropGo.transform).sizeDelta = new Vector2(100, 40);
+            var drop = dropGo.GetComponent<TMP_Dropdown>();
+            drop.image.color = Palette.Button;
+            drop.captionText.fontSize = 20;
+            drop.captionText.color = Palette.Ink;
+            drop.itemText.fontSize = 22;
+            drop.template.GetComponent<UnityEngine.UI.Image>().color = Palette.PanelSolid;
+            drop.itemText.color = Palette.Ink;
+            drop.template.sizeDelta = new Vector2(240, drop.template.sizeDelta.y);
+
+            // Message list: a ScrollRect over one growing text block.
+            var view = new GameObject("List", typeof(RectTransform), typeof(UnityEngine.UI.RectMask2D)).GetComponent<RectTransform>();
+            view.SetParent(panel, false);
+            Place(view, 0.5f, 0.5f, new Vector2(0, 12), new Vector2(472, 186));
+            var content = Text(view, "Messages", "", 21, Palette.InkSoft);
+            content.alignment = TextAlignmentOptions.BottomLeft;
+            var crt = (RectTransform)content.transform;
+            crt.anchorMin = new Vector2(0, 0); crt.anchorMax = new Vector2(1, 0);
+            crt.pivot = new Vector2(0.5f, 0f);
+            crt.offsetMin = crt.offsetMax = Vector2.zero;
+            var fit = content.gameObject.AddComponent<UnityEngine.UI.ContentSizeFitter>();
+            fit.verticalFit = UnityEngine.UI.ContentSizeFitter.FitMode.PreferredSize;
+            var scroll = view.gameObject.AddComponent<UnityEngine.UI.ScrollRect>();
+            scroll.content = crt;
+            scroll.horizontal = false;
+            scroll.movementType = UnityEngine.UI.ScrollRect.MovementType.Clamped;
+            scroll.scrollSensitivity = 30;
+            view.gameObject.AddComponent<UnityEngine.UI.Image>().color = new Color(0, 0, 0, 0.001f); // catches scroll and drag
+
+            var input = Input(panel, "MessageInput", "Message everyone…", Vector2.zero);
+            Place(input, 0f, 0f, new Vector2(20, 18), new Vector2(360, 56), new Vector2(0, 0));
+            input.textComponent.fontSize = 22;
+            ((TextMeshProUGUI)input.placeholder).fontSize = 22;
+            input.lineType = TMP_InputField.LineType.SingleLine;
+            input.characterLimit = 500;
+            var send = Button(panel, "SendButton", "Send", true);
+            Place(send, 1f, 0f, new Vector2(-20, 18), new Vector2(104, 56), new Vector2(1, 0));
+            send.GetComponentInChildren<TextMeshProUGUI>().fontSize = 24;
+            var muted = Text(panel, "Muted", "", 20, Palette.InkMuted);
+            Place(muted, 0.5f, 0f, new Vector2(0, 46), new Vector2(470, 56));
+
+            SetRefs(chat, ("game", game), ("tabRow", tabs), ("tabTemplate", tab.GetComponent<UnityEngine.UI.Button>()),
+                ("dmPicker", drop), ("scroll", scroll), ("list", content), ("input", input),
+                ("sendButton", send.GetComponent<UnityEngine.UI.Button>()), ("mutedNote", muted));
+            return panel;
+        }
+
+        static UnityEngine.UI.Image Img(Transform parent, string name, Sprite sprite)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(UnityEngine.UI.Image));
+            go.transform.SetParent(parent, false);
+            var img = go.GetComponent<UnityEngine.UI.Image>();
+            img.sprite = sprite;
+            img.preserveAspect = true;
+            img.raycastTarget = false;
+            return img;
         }
 
         static RectTransform Panel(Transform parent, string name, Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin, Vector2 offsetMax, Color color)
