@@ -87,11 +87,33 @@ The scene is generated: after changing the HUD layout or materials, run **Crooke
 | Screens and taps → actions | `Scripts/GameController.cs` |
 | Home, Lobby, HUD, End screens | `Scripts/UI/GameUI.cs` (uGUI + TextMeshPro) |
 
-### Still to build
+### Feature gaps compared with the web game
 
-- Ultimate, Stealth and Sabotage buttons, accusation voting, lobby settings screen, round track.
-- Volume slider, a settings shell, telemetry.
-- Facilitator mode (needs a C# engine) and the table display.
+Source audit for Unity Playtest 4 `(v0.1.0-playtest.4)`. Unity already has room rules, audio settings,
+Team Ping, and the Cops Device for browser-run tables.
+
+#### Gameplay and lobby
+
+| Feature | Remaining Unity work |
+| --- | --- |
+| Accusations and voting | Let officers call a vote, vote guilty or innocent, change their vote, and see the tally and verdict. [Web action dock](../src/components/ActionDock.tsx#L354) |
+| Special abilities | Add Heister Stealth Mode and expose Ultimate Scan and Sabotage in regular online rooms. Cops Device already has the two police abilities. [Web action dock](../src/components/ActionDock.tsx#L206) |
+| Manual Move and Express routes | Let online players pick stops, undo the last stop, and confirm the route. Cops Device already supports this. Regular online play sends an automatically chosen route when the player taps a destination. [Web route selection](../src/screens/GameScreen.tsx#L98) |
+| Lobby and host controls | Add invite-link copying, the option to spectate or sit out as the all-seeing host, player removal, and an in-lobby Add bot button. Add seat swaps so a host can bring in a spectator for an AFK or disconnected player. [Web lobby](../src/screens/Lobby.tsx) · [Seat swaps](../src/components/Panels.tsx#L96) |
+
+#### Board and tabletop
+
+| Feature | Remaining Unity work |
+| --- | --- |
+| Investigation tools | Add envelope filters and board overlays for swept stations, scan results, last-seen positions, and Heister trails, using the information the player's view allows. [Web envelopes](../src/components/Envelopes.tsx#L141) · [Web board](../src/screens/GameScreen.tsx#L191) |
+| Match feedback | Add dedicated arrest result cards, round recaps, a visual round track, a timer progress bar, and elapsed match time. [Arrest cards](../src/components/Panels.tsx#L160) · [Round recap](../src/components/ActionDock.tsx#L87) · [Status strip](../src/components/StatusStrip.tsx#L42) |
+| Board controls | Add a station action menu, player focus, a name-tag toggle, and map-only fullscreen with its own chat panel. [Web game screen](../src/screens/GameScreen.tsx#L126) |
+| Table Display | Add the public companion screen for a browser-run table. It shows the board, timer, round progress, and dispatch log. [Web Table Display](../src/screens/DisplayScreen.tsx#L35) |
+| Offline Facilitator Mode | Add native table hosting, turn recording, timer controls, undo, notes, and game-record export. Offline hosting needs a C# rules engine. [Web facilitator controls](../src/screens/TableScreen.tsx#L76) |
+
+#### Other port work
+
+- Telemetry.
 - WebGL: `RealtimeTopic` uses `System.Net.WebSockets`, which WebGL lacks. A WebGL build needs a small
   JavaScript WebSocket bridge behind the same events.
 
