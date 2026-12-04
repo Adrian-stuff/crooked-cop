@@ -51,31 +51,42 @@ npx tsx scripts/export-unity-map.ts
 Board coordinates are 1920×1080 with y pointing down. On a 3D table, a station sits at
 `(x / 100, 0, (1080 - y) / 100)` or similar: pick one scale and keep it in one place.
 
-## Still to build
+## What runs now (checked 2026-12-04)
 
-### Using GameSession
+Open `CrookedCop/Assets/_Project/Scenes/Main.unity` and press Play. Create a room, then fill it with bots:
 
-Add an empty GameObject with `GameSession` to the first scene. Then from any script:
-
-```csharp
-var game = GameSession.Instance;
-game.ViewChanged += view => board.Show(view);
-await game.Create("Ana");                    // or Join("ABCD", "Ana")
-await game.Act(GameAction.Search("guadalupe"));
-float? left = game.SecondsLeft;              // for the timer display
+```bash
+npm run bots:online -- CODE 3
 ```
 
-A restarted app resumes its room automatically (the session is in PlayerPrefs).
+Checked against the live server with 3 bots, three full games: create, lobby, short settings, start,
+setup pick + Lock in, Police Move turns (the server confirmed each move), Information ready, game end
+(win/lose text), Play again back to the lobby, and resume after restarting Play mode. No console errors.
 
-### Not yet checked
+The scene is generated: after changing the HUD layout or materials, run **Crooked Cop → Rebuild Main Scene**
+(`Assets/_Project/Editor/SceneBuilder.cs`). Colours all live in `Scripts/Core/Palette.cs`.
 
-- The `game` function's host, `hxoubdwmvrecptxzrzzp.supabase.co`, stopped resolving (NXDOMAIN) on 2026-12-04, so
-  the live end-to-end test (create a room, join, receive pushed views and chat) couldn't run. The web build can't
-  play online either until the project is back. The C# code compiles and runs up to the network call.
-- `GameSession` and `UnityHttp` use UnityEngine and have only been checked by reading; they compile once Unity
-  opens the project.
+| Piece | Script |
+| --- | --- |
+| Board, line tubes, stations, marks | `Scripts/Board/BoardView.cs`, `StationView.cs` |
+| Pawns, hop animation, name tags | `Scripts/Board/PawnView.cs` |
+| Tap/drag/pinch/scroll camera control (mouse and touch) | `Scripts/Board/BoardInput.cs` + Cinemachine `BoardCam` |
+| Turn rules for highlighting (port of `selection.ts`) | `Scripts/Core/Moves.cs` |
+| Screens and taps → actions | `Scripts/GameController.cs` |
+| Home, Lobby, HUD, End screens | `Scripts/UI/GameUI.cs` (uGUI + TextMeshPro) |
+
+### Still to build
+
+- Ultimate, Stealth and Sabotage buttons, accusation voting, chat, lobby settings screen, round track.
+- Sound, a title/settings shell, telemetry.
+- Facilitator mode (needs a C# engine) and the table display.
 - WebGL: `RealtimeTopic` uses `System.Net.WebSockets`, which WebGL lacks. A WebGL build needs a small
   JavaScript WebSocket bridge behind the same events.
+
+### Editor note
+
+Scripts don't survive a recompile during Play mode (the session drops its connection). Stop Play before
+editing, or set **Preferences → General → Script Changes While Playing → Recompile After Finished Playing**.
 
 ### Web file → Unity piece
 

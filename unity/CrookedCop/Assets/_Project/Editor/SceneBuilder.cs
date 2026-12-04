@@ -288,10 +288,11 @@ namespace CrookedCop.EditorTools
             log.overflowMode = TextOverflowModes.Truncate;
             Place(log, 0.5f, 0.5f, new Vector2(0, -20), new Vector2(512, 236));
 
-            var turn = Text(hud, "Turn", "", 32, Palette.Ink, FontStyles.Bold);
-            turn.outlineWidth = 0.2f;
-            turn.outlineColor = Palette.Shadow;
-            Place(turn, 0.5f, 0f, new Vector2(0, 170), new Vector2(1100, 56));
+            // The turn line sits on its own pill, so it stays readable over any part of the board.
+            var turnPill = Panel(hud, "TurnPill", new Vector2(0.5f, 0), new Vector2(0.5f, 0), Vector2.zero, Vector2.zero, Palette.Panel);
+            Place(turnPill, 0.5f, 0f, new Vector2(0, 170), new Vector2(1100, 64));
+            var turn = Text(turnPill, "Turn", "", 30, Palette.Ink, FontStyles.Bold);
+            Place(turn, 0.5f, 0.5f, Vector2.zero, new Vector2(1060, 56));
 
             var bar = new GameObject("ActionBar", typeof(RectTransform)).GetComponent<RectTransform>();
             bar.SetParent(hud, false);

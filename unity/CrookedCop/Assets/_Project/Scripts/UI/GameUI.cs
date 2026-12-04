@@ -159,6 +159,7 @@ namespace CrookedCop.UI
             phaseText.text = $"Round {Mathf.Max(v.Round, 1)} of {v.Settings.MaxRounds} · {PhaseName(v.Phase)}";
             goalText.text = Goal(v, me);
             turnText.text = TurnLine(v, me);
+            turnText.transform.parent.gameObject.SetActive(!string.IsNullOrEmpty(turnText.text));
 
             SetModeButton(moveButton, PickMode.Move);
             SetModeButton(expressButton, PickMode.Express);

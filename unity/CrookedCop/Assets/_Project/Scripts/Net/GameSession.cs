@@ -72,6 +72,8 @@ namespace CrookedCop.Net
 
         void Update()
         {
+            // A script recompile during Play mode drops non-serialized state; stop until Play restarts.
+            if (api == null) return;
             while (mainThread.TryDequeue(out var a)) a();
             UpdateTicks();
         }

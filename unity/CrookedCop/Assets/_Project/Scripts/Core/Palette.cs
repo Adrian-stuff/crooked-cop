@@ -28,7 +28,7 @@ namespace CrookedCop.Core
         public static readonly Color Arrest = Hex("#FF5F57");       // a station you can arrest at
 
         // UI
-        public static readonly Color Panel = Hex("#10162ADD");
+        public static readonly Color Panel = Hex("#10162AF2");
         public static readonly Color PanelSolid = Hex("#10162A");
         public static readonly Color Button = Hex("#2A3552");
         public static readonly Color ButtonHover = Hex("#364466");

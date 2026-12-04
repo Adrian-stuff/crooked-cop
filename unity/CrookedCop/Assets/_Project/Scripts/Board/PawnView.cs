@@ -59,10 +59,10 @@ namespace CrookedCop.Board
 
             var label = new GameObject("Tag");
             label.transform.SetParent(transform, false);
-            label.transform.localPosition = new Vector3(0, 0.72f, 0);
+            label.transform.localPosition = new Vector3(0, 0.82f, 0);
             nameTag = label.AddComponent<TextMeshPro>();
             if (board.LabelFont != null) nameTag.font = board.LabelFont;
-            nameTag.fontSize = 2.2f;
+            nameTag.fontSize = 3.4f;
             nameTag.fontStyle = FontStyles.Bold;
             nameTag.alignment = TextAlignmentOptions.Center;
             nameTag.color = Palette.Ink;
