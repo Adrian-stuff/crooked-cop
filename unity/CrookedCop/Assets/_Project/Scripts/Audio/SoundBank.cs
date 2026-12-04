@@ -105,6 +105,15 @@ namespace CrookedCop.Audio
             return s.Mix(false);
         }
 
+        // The jump scare's stand-in until Resources/Audio/jumpscare exists: a noise burst under a
+        // screech sliding down, about a second (the web's JumpScare.tsx shriek).
+        public static float[] Shriek(int rate) => Fx(rate, 1.3f, (s, o) =>
+        {
+            s.Burst(o, 0.01f, FilterKind.Highpass, 400, 0.6f, 0.9f, 0.5f);
+            foreach (var det in new[] { -30f, 30f })
+                s.Tone(o, 0.01f, 1400, Wave.Sawtooth, 0.3f, 0.002f, 0f, 1.1f, det, glideTo: 180);
+        });
+
         public static float[] Chime(int rate) => Fx(rate, 0.6f, (s, o) =>
         {
             s.Tone(o, 0.01f, 660, gain: 0.18f, attack: 0.02f, release: 0.2f);

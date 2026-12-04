@@ -454,6 +454,11 @@ namespace CrookedCop.EditorTools
             foreach (var t in canvasGo.GetComponentsInChildren<TMP_Text>(true))
                 if (t.font != displayFont) t.font = textFont;
 
+            // ---------- Jump scare flash (dev dashboard), above everything ----------
+            var scareFlash = Panel(root, "ScareFlash", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, Color.black);
+            scareFlash.gameObject.AddComponent<ScareFlash>();
+            scareFlash.SetAsLastSibling();
+
             SetRefs(ui, ("game", game), ("boardInput", input),
                 ("homePanel", home.gameObject), ("lobbyPanel", lobby.gameObject), ("hudPanel", hud.gameObject), ("endPanel", end.gameObject),
                 ("chatPanel", chatPanel.gameObject),

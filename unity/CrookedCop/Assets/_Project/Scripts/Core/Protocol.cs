@@ -150,6 +150,15 @@ namespace CrookedCop.Core
         public bool Guilty;
     }
 
+    // A jump scare sent from the dev dashboard (the game function's devScare).
+    public class Scare
+    {
+        public string Id;
+        public string Sound;  // "jumpscare"
+        public string Mode;   // "flash": sound and flash; "sound": sound only
+        public bool Loud;     // turn the device's own volume up where the platform allows
+    }
+
     public class Tipoff
     {
         public int Round;

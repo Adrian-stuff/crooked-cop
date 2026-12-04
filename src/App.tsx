@@ -11,6 +11,9 @@ import { CopsScreen } from './screens/CopsScreen';
 import { DisplayScreen } from './screens/DisplayScreen';
 import { TableApp } from './screens/TableScreen';
 import { SoundControl } from './components/SoundControl';
+import { JumpScare } from './components/JumpScare';
+import { takeHandoff } from './dev/handoff';
+import { saveSession } from './net/useGame';
 
 // Dev only: the ternary on import.meta.env.DEV lets Vite drop the editor (and its chunk) from production builds.
 const MapEditorGate = import.meta.env.DEV ? lazy(() => import('./editor/MapEditorGate').then((m) => ({ default: m.MapEditorGate }))) : null;
@@ -21,11 +24,24 @@ const useBackend = USE_SUPABASE ? useSupabaseGame : useGame;
 const params = new URLSearchParams(location.search);
 const deviceCode = (key: string) => params.get(key)?.toUpperCase().replace(/[^A-Z0-9]/g, '') || null;
 
+// ?dev opens the dev dashboard (src/dev); its code loads only then.
+const DevDashboard = params.has('dev') ? lazy(() => import('./dev/DevDashboard')) : null;
+
+// A tab the dev dashboard opened to play as someone (?seat=1): take that seat before the game resumes.
+if (params.get('seat')) {
+  const seat = takeHandoff();
+  if (seat) saveSession(seat);
+  params.delete('seat');
+  history.replaceState(null, '', params.size ? `?${params}` : location.pathname);
+}
+
 export default function App() {
+  if (DevDashboard) return <Suspense fallback={<div className="splash">Loading…</div>}><DevDashboard /></Suspense>;
   return (
     <>
       <Screens />
       <SoundControl />
+      <JumpScare />
       {MapEditorGate && <Suspense fallback={null}><MapEditorGate /></Suspense>}
     </>
   );

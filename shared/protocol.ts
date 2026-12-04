@@ -28,4 +28,9 @@ export interface DevRoom {
   phase: string;
   round: number;
   players: { id: string; name: string; role: string; label?: string; status: string; connected: boolean; afk: boolean }[];
+  // Online rooms only (the game function's devRooms):
+  maxRounds?: number;
+  startedAt?: number | null;
+  deadline?: number | null;
+  updatedAt?: number;
 }

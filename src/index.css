@@ -1311,3 +1311,10 @@ input, select {
 .bot-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: -4px 0 12px; }
 .bot-error { color: #ff9b9b; }
 .dev-seat-overlay { position: fixed; inset: 0; z-index: 2500; overflow: auto; background: var(--bg, #0c0e13); }
+
+/* Jump scare from the dev dashboard (JumpScare.tsx): two red flashes, then black fading out. Kept under
+   three flashes a second, the safe limit for photosensitive players (WCAG 2.3.1). */
+.jump-scare { position: fixed; inset: 0; z-index: 1000; pointer-events: none; animation: scare-flash 1.5s steps(1, end) forwards; }
+@keyframes scare-flash {
+  0% { background: #ff1a1a; } 25% { background: #000; } 45% { background: #b30000; } 70% { background: #000; opacity: 0.85; } 100% { background: #000; opacity: 0; }
+}

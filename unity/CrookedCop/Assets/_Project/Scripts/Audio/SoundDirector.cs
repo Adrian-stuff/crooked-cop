@@ -4,6 +4,7 @@
 // seconds of a timed phase, an alarm when it runs out, and a stinger when your role is dealt.
 // Everything is synthesized at startup (SoundBank); music, effects and volume are saved per device.
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using CrookedCop.Core;
@@ -31,6 +32,8 @@ namespace CrookedCop.Audio
         Task<Dictionary<string, float[]>> rendering;
         int rate;
         AudioSource fx;
+        AudioSource scare;       // its own source: a scare plays even with effects turned off
+        string lastScare;
         AudioSource[] music;     // two sources, so one track can fade out while the next fades in
         int current;
         Track playing = Track.None;
@@ -46,6 +49,8 @@ namespace CrookedCop.Audio
 
             fx = gameObject.AddComponent<AudioSource>();
             fx.playOnAwake = false;
+            scare = gameObject.AddComponent<AudioSource>();
+            scare.playOnAwake = false;
             music = new[] { gameObject.AddComponent<AudioSource>(), gameObject.AddComponent<AudioSource>() };
             foreach (var m in music) { m.loop = true; m.playOnAwake = false; m.volume = 0f; }
 
@@ -64,6 +69,7 @@ namespace CrookedCop.Audio
                 ["sting-heister"] = SoundBank.HeisterSting(r),
                 ["sting-traitor"] = SoundBank.TraitorSting(r),
                 ["sting-police"] = SoundBank.PoliceSting(r),
+                ["shriek"] = SoundBank.Shriek(r),
             });
         }
 
@@ -76,10 +82,12 @@ namespace CrookedCop.Audio
                 else if (role == Role.Traitor) Play("sting-traitor");
                 else if (role == Role.Police) Play("sting-police");
             };
+            if (GameSession.Instance != null) GameSession.Instance.Scared += OnScare;
         }
 
         void OnDestroy()
         {
+            if (GameSession.Instance != null) GameSession.Instance.Scared -= OnScare;
             if (Instance == this) Instance = null;
         }
 
@@ -104,6 +112,30 @@ namespace CrookedCop.Audio
         {
             if (!Effects || Volume <= 0f || !clips.TryGetValue(name, out var clip)) return;
             fx.PlayOneShot(clip, Volume);
+        }
+
+        // ---------- Jump scare (dev dashboard) ----------
+
+        // Plays even with sound turned off. Max volume plays at full level and, on Android and Windows,
+        // turns the device's volume up for the length of the sound, then back to where it was.
+        void OnScare(Scare s)
+        {
+            if (s == null || s.Id == lastScare) return;
+            lastScare = s.Id;
+            var clip = Resources.Load<AudioClip>("Audio/jumpscare");
+            if (clip == null && !clips.TryGetValue("shriek", out clip)) return;
+            StartCoroutine(PlayScare(clip, s.Loud));
+        }
+
+        IEnumerator PlayScare(AudioClip clip, bool loud)
+        {
+            var saved = loud ? DeviceVolume.Raise() : default;
+            var listener = AudioListener.volume;
+            if (loud) AudioListener.volume = 1f;
+            scare.PlayOneShot(clip, loud ? 1f : Mathf.Max(0.35f, Volume));
+            yield return new WaitForSecondsRealtime(clip.length + 0.3f);
+            if (loud) AudioListener.volume = listener;
+            DeviceVolume.Restore(saved);
         }
 
         void Update()

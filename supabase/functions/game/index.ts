@@ -28,9 +28,13 @@ type Req =
   | { op: 'kick'; code: string; token: string; playerId: string }
   | { op: 'swap'; code: string; token: string; seat: string; with: string }
   | { op: 'leave'; code: string; token: string }
-  // Local dev only: the Vite dev server on the developer's machine adds the key (never shipped to browsers).
-  | { op: 'devRooms'; key: string }
-  | { op: 'devImpersonate'; key: string; code: string; playerId: string }
+  // Dev tools: allowed with the key the local Vite relay adds (never shipped to browsers), or from the
+  // dev dashboard signed in as DEV_ADMIN_USER_ID (see checkDev).
+  | { op: 'devWhoami'; key?: string }
+  | { op: 'devRooms'; key?: string }
+  | { op: 'devRoom'; key?: string; code: string }
+  | { op: 'devImpersonate'; key?: string; code: string; playerId: string }
+  | { op: 'devScare'; key?: string; code: string; playerId?: string; mode?: 'flash' | 'sound'; loud?: boolean }
   | { op: 'devPass'; key: string; clientPub: JsonWebKey; sid: string };
 
 interface Room {
@@ -84,6 +88,27 @@ function checkDevKey(key: unknown) {
   for (let i = 0; i < want.length; i++) diff |= want.charCodeAt(i) ^ (got.charCodeAt(i) || 0);
   if (diff) throw new GameError('Impersonation is only for local development.');
 }
+
+// The dev tools answer two callers: the local relay with DEV_IMPERSONATE_KEY, or the dev dashboard
+// signed in with Supabase Auth as the account in DEV_ADMIN_USER_ID. Players never sign in, so the
+// function doesn't verify JWTs itself (verify_jwt = false); this does, for the dev requests only.
+async function checkDev(req: { key?: unknown }, authorization: string | null) {
+  if (typeof req.key === 'string' && req.key) return checkDevKey(req.key);
+  const admin = Deno.env.get('DEV_ADMIN_USER_ID') ?? '';
+  const jwt = authorization?.match(/^Bearer\s+(.+)$/i)?.[1] ?? '';
+  // A publishable or anon key is not a sign-in; only a user's access token (a JWT) is.
+  if (!admin || jwt.split('.').length !== 3) throw new GameError('Sign in as the admin to use the dev dashboard.');
+  const { data, error } = await db.auth.getUser(jwt);
+  if (error || data.user?.id !== admin) throw new GameError('This account is not allowed to use the dev dashboard.');
+  if (Deno.env.get('DEV_REQUIRE_MFA') === '1') {
+    const claims = JSON.parse(atob(jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    if (claims.aal !== 'aal2') throw new GameError('Verify with your authenticator app first.');
+  }
+}
+
+// One scare per room every 10 seconds, so a double click can't fire it twice. Kept in memory, so it
+// only guards one function instance; the dashboard also waits between scares.
+const lastScare = new Map<string, number>();
 
 function playerFor(room: Room, token: string): string {
   const id = room.tokens[token];
@@ -140,8 +165,9 @@ async function systemChat(room: Room, text: string) {
 const historyChanged = (a: GameState, b: GameState) =>
   a.phase !== b.phase && (a.phase === 'lobby' || b.phase === 'lobby' || b.phase === 'ended');
 
-async function handle(req: Req) {
+async function handle(req: Req, authorization: string | null) {
   const t = Date.now();
+  if (req.op.startsWith('dev') && req.op !== 'devPass') await checkDev(req as { key?: unknown }, authorization);
   switch (req.op) {
     case 'create': {
       const name = String(req.name ?? '').trim().slice(0, 20);
@@ -271,15 +297,18 @@ async function handle(req: Req) {
       return { msg };
     }
 
+    case 'devWhoami':
+      return { ok: true };
+
     case 'devRooms': {
-      checkDevKey(req.key);
-      const since = new Date(t - 12 * 3600_000).toISOString();
-      const { data, error } = await db.from('cc_rooms').select('code,state').gte('updated_at', since)
-        .order('updated_at', { ascending: false }).limit(20);
+      const since = new Date(t - 24 * 3600_000).toISOString();
+      const { data, error } = await db.from('cc_rooms').select('code,state,updated_at').gte('updated_at', since)
+        .order('updated_at', { ascending: false }).limit(50);
       if (error) throw error;
       return {
-        rooms: (data ?? []).map(({ code, state }: { code: string; state: GameState }) => ({
-          code, phase: state.phase, round: state.round,
+        rooms: (data ?? []).map(({ code, state, updated_at }: { code: string; state: GameState; updated_at: string }) => ({
+          code, phase: state.phase, round: state.round, maxRounds: state.settings.maxRounds,
+          startedAt: state.startedAt ?? null, deadline: state.deadline, updatedAt: Date.parse(updated_at),
           players: state.players.map((p) => ({
             id: p.id, name: p.name, role: p.role, label: p.label, status: p.status, connected: p.connected, afk: !!p.afk,
           })),
@@ -287,8 +316,38 @@ async function handle(req: Req) {
       };
     }
 
+    case 'devRoom': {
+      // Everything about one room for the dashboard's detail view, as a facilitator would see it.
+      const room = await load(req.code);
+      const s = room.state;
+      return {
+        code: room.code, phase: s.phase, round: s.round, maxRounds: s.settings.maxRounds, deadline: s.deadline,
+        startedAt: s.startedAt ?? null, winner: s.winner, endReason: s.endReason, exits: s.exits,
+        announcedTaken: s.announcedTaken, policeTurn: s.policeTurn,
+        players: s.players.map((p) => ({
+          id: p.id, name: p.name, isHost: p.isHost, role: p.role, label: p.label, status: p.status, station: p.station,
+          carried: p.carried, connected: p.connected, afk: !!p.afk, done: p.done,
+          devices: Object.values(room.tokens).filter((id) => id === p.id).length,
+        })),
+        log: s.log.slice(-40),
+      };
+    }
+
+    case 'devScare': {
+      const room = await load(req.code);
+      if (req.playerId && !room.state.players.some((p) => p.id === req.playerId)) throw new GameError('No such player in that room.');
+      if (t - (lastScare.get(room.code) ?? 0) < 10_000) throw new GameError('Wait a few seconds between scares.');
+      lastScare.set(room.code, t);
+      // Every device of that player (or of everyone): a player can be signed in on more than one.
+      const targets = Object.entries(room.tokens)
+        .filter(([, pid]) => (req.playerId ? pid === req.playerId : true) && room.state.players.some((p) => p.id === pid));
+      const payload = { id: randomHex(8), sound: 'jumpscare', mode: req.mode === 'sound' ? 'sound' : 'flash', loud: !!req.loud };
+      await broadcast(targets.map(([token]) => ({ topic: topicFor(token), event: 'scare', payload })));
+      const names = [...new Set(targets.map(([, pid]) => room.state.players.find((p) => p.id === pid)?.name ?? '?'))];
+      return { sent: targets.length, to: names };
+    }
+
     case 'devImpersonate': {
-      checkDevKey(req.key);
       // A fresh token for the same seat: the real player keeps theirs, and both can drive it.
       const token = randomHex(16);
       const { after } = await mutate(req.code, (room) => {
@@ -300,6 +359,7 @@ async function handle(req: Req) {
 
     case 'devPass': {
       // A short-lived pass a facilitator device accepts for dev impersonation (see src/net/devTable.ts).
+      // Local relay only: it needs the key.
       checkDevKey(req.key);
       const jwk = Deno.env.get('DEV_SIGNING_JWK');
       if (!jwk) throw new GameError('Dev passes are not set up on the server.');
@@ -340,7 +400,7 @@ Deno.serve(async (request) => {
     return json({ error: 'Bad request.' }, 400);
   }
   try {
-    return json(await handle(body));
+    return json(await handle(body, request.headers.get('Authorization')));
   } catch (e) {
     if (e instanceof GameError) return json({ error: e.message }, 400);
     console.error(e);

@@ -112,6 +112,8 @@ export function useSupabaseGame(): Game {
       })
       .on('broadcast', { event: 'chatHistory' }, ({ payload }) => setChat((payload as { msgs: ChatMessage[] }).msgs))
       .on('broadcast', { event: 'left' }, () => reset())
+      // A jump scare from the dev dashboard; src/components/JumpScare.tsx plays it.
+      .on('broadcast', { event: 'scare' }, ({ payload }) => window.dispatchEvent(new CustomEvent('cc-scare', { detail: payload })))
       .subscribe((status) => {
         if (status === 'SUBSCRIBED') {
           setConn('open');

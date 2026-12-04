@@ -37,6 +37,7 @@ namespace CrookedCop.Net
         public event Action<string> Error;
         public event Action<RealtimeState> ConnectionChanged;
         public event Action Left; // removed from the room, or left it
+        public event Action<Scare> Scared; // a jump scare from the dev dashboard
 
         readonly ConcurrentQueue<Action> mainThread = new ConcurrentQueue<Action>();
         readonly System.Random jitter = new System.Random();
@@ -167,6 +168,9 @@ namespace CrookedCop.Net
                     break;
                 case "left":
                     ResetRoom();
+                    break;
+                case "scare":
+                    Scared?.Invoke(payload.ToObject<Scare>(json));
                     break;
             }
         }

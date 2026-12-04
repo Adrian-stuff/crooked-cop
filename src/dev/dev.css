@@ -1,0 +1,49 @@
+/* The dev dashboard (?dev). Builds on the game's .panel, .btn and .field styles. */
+.dev-dash { max-width: 1280px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.dev-center { min-height: 100vh; justify-content: center; align-items: center; }
+.dev-card { width: min(420px, 100%); display: flex; flex-direction: column; gap: 12px; }
+.dev-card form { display: flex; flex-direction: column; gap: 12px; }
+.dev-card h1 { font-size: 30px; color: var(--cream); }
+.dev-id { display: block; padding: 8px 10px; background: var(--board); border: 1px solid var(--line); border-radius: 6px; word-break: break-all; user-select: all; }
+.dev-error { color: #ff8a8a; margin: 0; }
+.dev-note { margin: 0 0 10px; padding: 8px 12px; background: #2a2516; border: 1px solid var(--gold); border-radius: 8px; color: var(--cream); }
+
+.dev-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.dev-top .brand { font-family: var(--display); font-size: 22px; color: var(--cream); margin-right: auto; }
+
+.dev-scare-opts { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.dev-scare-opts label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+
+.dev-layout { display: grid; grid-template-columns: 300px 1fr; gap: 14px; align-items: start; }
+@media (max-width: 800px) { .dev-layout { grid-template-columns: 1fr; } }
+
+.dev-rooms ul, .dev-log { list-style: none; margin: 0; padding: 0; }
+.dev-rooms li + li { margin-top: 6px; }
+.dev-room {
+  width: 100%; text-align: left; display: grid; gap: 2px; padding: 9px 11px; cursor: pointer; font: inherit; color: var(--text);
+  background: var(--panel-2, #2e323d); border: 1px solid var(--line); border-radius: 8px;
+}
+.dev-room:hover { border-color: var(--slate); }
+.dev-room.selected { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
+.dev-room.idle { opacity: 0.55; }
+.dev-code { font-family: var(--display); color: var(--gold); letter-spacing: 0.12em; font-size: 18px; }
+
+.dev-room-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.dev-room-head h3 { margin: 0; }
+.dev-players { width: 100%; border-collapse: collapse; font-size: 14px; }
+.dev-players th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); padding: 4px 6px; }
+.dev-players td { padding: 7px 6px; border-top: 1px solid var(--line); vertical-align: middle; }
+.dev-players tr.offline td { opacity: 0.55; }
+.dev-players .tag { margin-left: 6px; }
+.dev-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; }
+.dev-actions { white-space: nowrap; text-align: right; }
+.dev-actions .btn + .btn { margin-left: 6px; }
+@media (max-width: 640px) {
+  .dev-players thead { display: none; }
+  .dev-players tr { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); padding: 6px 0; }
+  .dev-players td { border: 0; padding: 3px 6px; }
+  .dev-actions { grid-column: 1 / -1; text-align: left; }
+}
+.dev-log-head { margin-top: 16px; }
+.dev-log { max-height: 320px; overflow: auto; font-size: 13px; }
+.dev-log li { padding: 3px 0; border-top: 1px dashed var(--line); }
