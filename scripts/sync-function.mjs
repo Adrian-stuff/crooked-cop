@@ -2,7 +2,7 @@
 // which must be self-contained when deployed.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
-const files = ['engine.ts', 'map.ts', 'types.ts', 'chat.ts'];
+const files = ['engine.ts', 'map.ts', 'types.ts', 'chat.ts', 'scareSounds.ts'];
 const out = new URL('../supabase/functions/game/engine/', import.meta.url);
 mkdirSync(out, { recursive: true });
 for (const f of files) {

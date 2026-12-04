@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
+import { isScareSound, SCARE_SOUNDS } from '../../shared/scareSounds';
 import { useSoundSettings } from '../game/sound';
 
 // Plays a jump scare sent from the dev dashboard (the game function's devScare, forwarded by
 // useSupabaseGame as a `cc-scare` window event): the sound, and unless it's "sound only", a red and
 // black flash over everything for a moment.
 //
-// The sound is public/assets/sfx/jumpscare.mp3. Until that file exists, a synthesized shriek plays.
+// A synthesized shriek covers older events and clips the browser could not play.
 // It plays even when the game's sound is off. "Max volume" plays it at full level; otherwise at the
 // game's volume setting. A web page can't change the device's own volume, or play through a muted phone.
 
@@ -16,47 +17,54 @@ export interface ScarePayload {
   loud: boolean;
 }
 
-const SOUND_URL = '/assets/sfx/jumpscare.mp3';
 const FLASH_MS = 1500;
 
 export function JumpScare() {
   const [flash, setFlash] = useState<string | null>(null);
-  const audio = useRef<HTMLAudioElement | null>(null);
-  const missing = useRef(false);
   const settings = useSoundSettings();
   const volume = useRef(settings.volume);
   volume.current = settings.volume;
 
-  // Load the file ahead of time so it plays without delay.
   useEffect(() => {
-    const a = new Audio(SOUND_URL);
-    a.preload = 'auto';
-    a.addEventListener('error', () => { missing.current = true; });
-    audio.current = a;
-  }, []);
-
-  useEffect(() => {
+    const clips = new Map(SCARE_SOUNDS.map(({ id }) => {
+      const audio = new Audio(`/assets/sfx/${id}.mp3`);
+      audio.preload = 'auto';
+      return [id, audio];
+    }));
     const seen = new Set<string>(); // one scare reaches each of a player's tabs once
+    let active: HTMLAudioElement | undefined;
+    let lastId: string | undefined;
+    let flashTimeout: ReturnType<typeof setTimeout> | undefined;
     const onScare = (e: Event) => {
       const s = (e as CustomEvent<ScarePayload>).detail;
       if (!s || seen.has(s.id)) return;
       seen.add(s.id);
+      lastId = s.id;
       const level = s.loud ? 1 : Math.max(0.35, volume.current);
-      const a = audio.current;
-      if (a && !missing.current) {
-        a.currentTime = 0;
-        a.volume = level;
-        a.play().catch(() => shriek(level));
+      active?.pause();
+      active = isScareSound(s.sound) ? clips.get(s.sound) : undefined;
+      if (active && !active.error) {
+        active.currentTime = 0;
+        active.volume = level;
+        active.play().catch(() => {
+          if (lastId === s.id) shriek(level);
+        });
       } else {
         shriek(level);
       }
       if (s.mode !== 'sound') {
         setFlash(s.id);
-        setTimeout(() => setFlash((f) => (f === s.id ? null : f)), FLASH_MS);
+        clearTimeout(flashTimeout);
+        flashTimeout = setTimeout(() => setFlash(null), FLASH_MS);
       }
     };
     window.addEventListener('cc-scare', onScare);
-    return () => window.removeEventListener('cc-scare', onScare);
+    return () => {
+      window.removeEventListener('cc-scare', onScare);
+      clearTimeout(flashTimeout);
+      lastId = undefined;
+      active?.pause();
+    };
   }, []);
 
   return flash ? <div key={flash} className="jump-scare" aria-hidden="true" /> : null;

@@ -1,2 +1,2 @@
-Put the jump scare sound here as jumpscare.wav (or .mp3/.ogg). SoundDirector loads Resources "Audio/jumpscare";
-until the file exists, a synthesized shriek plays instead.
+Jump scare clips use the same IDs as shared/scareSounds.ts and the web clips in public/assets/sfx.
+SoundDirector uses the synthesized shriek if a clip is missing or the event uses the legacy sound ID.

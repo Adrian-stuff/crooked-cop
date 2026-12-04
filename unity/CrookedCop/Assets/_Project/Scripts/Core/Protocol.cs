@@ -154,7 +154,7 @@ namespace CrookedCop.Core
     public class Scare
     {
         public string Id;
-        public string Sound;  // "jumpscare"
+        public string Sound;  // clip ID, or "jumpscare" for older events
         public string Mode;   // "flash": sound and flash; "sound": sound only
         public bool Loud;     // turn the device's own volume up where the platform allows
     }

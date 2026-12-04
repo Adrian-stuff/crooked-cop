@@ -34,6 +34,10 @@ namespace CrookedCop.Audio
         AudioSource fx;
         AudioSource scare;       // its own source: a scare plays even with effects turned off
         string lastScare;
+        Coroutine scarePlayback;
+        DeviceVolume.Saved savedDeviceVolume;
+        float savedListenerVolume;
+        bool raisedVolume;
         AudioSource[] music;     // two sources, so one track can fade out while the next fades in
         int current;
         Track playing = Track.None;
@@ -87,6 +91,7 @@ namespace CrookedCop.Audio
 
         void OnDestroy()
         {
+            RestoreScareVolume();
             if (GameSession.Instance != null) GameSession.Instance.Scared -= OnScare;
             if (Instance == this) Instance = null;
         }
@@ -122,20 +127,43 @@ namespace CrookedCop.Audio
         {
             if (s == null || s.Id == lastScare) return;
             lastScare = s.Id;
-            var clip = Resources.Load<AudioClip>("Audio/jumpscare");
+            var resource = s.Sound switch
+            {
+                "mama-rene-baterbonia" or "loud-asf-enrique" or "moaning-earrape-made-with-voicemod" => s.Sound,
+                _ => "jumpscare",
+            };
+            var clip = Resources.Load<AudioClip>("Audio/" + resource);
             if (clip == null && !clips.TryGetValue("shriek", out clip)) return;
-            StartCoroutine(PlayScare(clip, s.Loud));
+            if (scarePlayback != null)
+            {
+                StopCoroutine(scarePlayback);
+                scare.Stop();
+                RestoreScareVolume();
+            }
+            scarePlayback = StartCoroutine(PlayScare(clip, s.Loud));
         }
 
         IEnumerator PlayScare(AudioClip clip, bool loud)
         {
-            var saved = loud ? DeviceVolume.Raise() : default;
-            var listener = AudioListener.volume;
-            if (loud) AudioListener.volume = 1f;
+            if (loud)
+            {
+                savedDeviceVolume = DeviceVolume.Raise();
+                savedListenerVolume = AudioListener.volume;
+                raisedVolume = true;
+                AudioListener.volume = 1f;
+            }
             scare.PlayOneShot(clip, loud ? 1f : Mathf.Max(0.35f, Volume));
             yield return new WaitForSecondsRealtime(clip.length + 0.3f);
-            if (loud) AudioListener.volume = listener;
-            DeviceVolume.Restore(saved);
+            RestoreScareVolume();
+            scarePlayback = null;
+        }
+
+        void RestoreScareVolume()
+        {
+            if (!raisedVolume) return;
+            AudioListener.volume = savedListenerVolume;
+            DeviceVolume.Restore(savedDeviceVolume);
+            raisedVolume = false;
         }
 
         void Update()

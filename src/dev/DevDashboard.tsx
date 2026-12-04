@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Session as AuthSession } from '@supabase/supabase-js';
 import type { LogEntry, PublicPlayer } from '../../shared/types';
 import { stationLabel } from '../../shared/map';
+import { isScareSound, SCARE_SOUNDS } from '../../shared/scareSounds';
+import type { ScareSound } from '../../shared/scareSounds';
 import { seatIdentities, SPECTATOR_IDENTITY } from '../game/identity';
 import { devCall, devSb } from './devClient';
 import { handOffSeat } from './handoff';
@@ -145,6 +147,25 @@ function Dashboard({ email, onSignOut }: { email: string; onSignOut: () => void 
   const [open, setOpen] = useState<string | null>(null);
   const [mode, setMode] = useState<ScareMode>('flash');
   const [loud, setLoud] = useState(false);
+  const [sound, setSound] = useState<ScareSound>(SCARE_SOUNDS[0].id);
+  const [previewError, setPreviewError] = useState(false);
+  const preview = useRef<HTMLAudioElement>(null);
+
+  useEffect(() => {
+    const audio = preview.current;
+    return () => audio?.pause();
+  }, []);
+
+  const previewSound = () => {
+    const audio = preview.current;
+    if (!audio) return;
+    setPreviewError(false);
+    audio.volume = 0.35;
+    audio.currentTime = 0;
+    audio.play().catch((error: DOMException) => {
+      if (error.name !== 'AbortError') setPreviewError(true);
+    });
+  };
 
   const load = useCallback(() => {
     devCall<{ rooms: RoomSummary[] }>({ op: 'devRooms' }).then((r) => { setRooms(r.rooms); setError(null); }).catch((e: Error) => setError(e.message));
@@ -165,11 +186,26 @@ function Dashboard({ email, onSignOut }: { email: string; onSignOut: () => void 
 
       <section className="panel dev-scare-opts" aria-label="Jump scare options">
         <strong>Jump scare</strong>
+        <div className="dev-scare-sound">
+          <label>Sound
+            <select value={sound} onChange={(e) => {
+              if (!isScareSound(e.target.value)) return;
+              preview.current?.pause();
+              setPreviewError(false);
+              setSound(e.target.value);
+            }}>
+              {SCARE_SOUNDS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+            </select>
+          </label>
+          <button className="btn small" type="button" onClick={previewSound}>Preview</button>
+        </div>
+        <audio ref={preview} src={`/assets/sfx/${sound}.mp3`} preload="none" />
         <label><input type="radio" name="mode" checked={mode === 'flash'} onChange={() => setMode('flash')} /> Flash and sound</label>
         <label><input type="radio" name="mode" checked={mode === 'sound'} onChange={() => setMode('sound')} /> Sound only</label>
         <label title="Game level on the web and iPhone. The Unity app on Android and Windows turns the device's own volume up for the scare, then back.">
           <input type="checkbox" checked={loud} onChange={(e) => setLoud(e.target.checked)} /> Max volume
         </label>
+        {previewError && <p className="dev-error" role="status">Couldn’t play the preview.</p>}
       </section>
 
       {error && <p className="dev-error">{error}</p>}
@@ -193,13 +229,13 @@ function Dashboard({ email, onSignOut }: { email: string; onSignOut: () => void 
             })}
           </ul>
         </section>
-        {open ? <RoomPanel key={open} code={open} mode={mode} loud={loud} /> : <section className="panel dev-room-detail muted">Pick a room.</section>}
+        {open ? <RoomPanel key={open} code={open} mode={mode} loud={loud} sound={sound} /> : <section className="panel dev-room-detail muted">Pick a room.</section>}
       </div>
     </main>
   );
 }
 
-function RoomPanel({ code, mode, loud }: { code: string; mode: ScareMode; loud: boolean }) {
+function RoomPanel({ code, mode, loud, sound }: { code: string; mode: ScareMode; loud: boolean; sound: ScareSound }) {
   const [room, setRoom] = useState<RoomDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -226,7 +262,7 @@ function RoomPanel({ code, mode, loud }: { code: string; mode: ScareMode; loud: 
     if (!playerId && !confirm(`Scare everyone in ${code}${loud ? ' at max volume' : ''}?`)) return;
     setCoolUntil(Date.now() + 10_000);
     setNote(null);
-    devCall<{ sent: number; to: string[] }>({ op: 'devScare', code, playerId, mode, loud })
+    devCall<{ sent: number; to: string[] }>({ op: 'devScare', code, playerId, mode, loud, sound })
       .then((r) => setNote(r.sent ? `Scared ${r.to.join(', ')} (${r.sent} device${r.sent === 1 ? '' : 's'}).` : `${name ?? 'Nobody'} has no device connected.`))
       .catch((e: Error) => { setNote(e.message); setCoolUntil(0); });
   };

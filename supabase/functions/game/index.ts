@@ -6,6 +6,7 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { addPlayer, applyAction, clearAfk, createGame, GameError, kickPlayer, setConnected, swapSeat, tick, viewFor } from './engine/engine.ts';
 import { canPost, canRead } from './engine/chat.ts';
+import { isScareSound } from './engine/scareSounds.ts';
 import type { Action, ChatMessage, GameState } from './engine/types.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
@@ -34,7 +35,7 @@ type Req =
   | { op: 'devRooms'; key?: string }
   | { op: 'devRoom'; key?: string; code: string }
   | { op: 'devImpersonate'; key?: string; code: string; playerId: string }
-  | { op: 'devScare'; key?: string; code: string; playerId?: string; mode?: 'flash' | 'sound'; loud?: boolean }
+  | { op: 'devScare'; key?: string; code: string; playerId?: string; sound?: string; mode?: 'flash' | 'sound'; loud?: boolean }
   | { op: 'devPass'; key: string; clientPub: JsonWebKey; sid: string };
 
 interface Room {
@@ -334,6 +335,8 @@ async function handle(req: Req, authorization: string | null) {
     }
 
     case 'devScare': {
+      const sound = req.sound ?? 'jumpscare';
+      if (sound !== 'jumpscare' && !isScareSound(sound)) throw new GameError('Unknown jump scare sound.');
       const room = await load(req.code);
       if (req.playerId && !room.state.players.some((p) => p.id === req.playerId)) throw new GameError('No such player in that room.');
       if (t - (lastScare.get(room.code) ?? 0) < 10_000) throw new GameError('Wait a few seconds between scares.');
@@ -341,7 +344,7 @@ async function handle(req: Req, authorization: string | null) {
       // Every device of that player (or of everyone): a player can be signed in on more than one.
       const targets = Object.entries(room.tokens)
         .filter(([, pid]) => (req.playerId ? pid === req.playerId : true) && room.state.players.some((p) => p.id === pid));
-      const payload = { id: randomHex(8), sound: 'jumpscare', mode: req.mode === 'sound' ? 'sound' : 'flash', loud: !!req.loud };
+      const payload = { id: randomHex(8), sound, mode: req.mode === 'sound' ? 'sound' : 'flash', loud: !!req.loud };
       await broadcast(targets.map(([token]) => ({ topic: topicFor(token), event: 'scare', payload })));
       const names = [...new Set(targets.map(([, pid]) => room.state.players.find((p) => p.id === pid)?.name ?? '?'))];
       return { sent: targets.length, to: names };
