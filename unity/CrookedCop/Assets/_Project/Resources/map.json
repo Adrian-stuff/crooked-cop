@@ -1,0 +1,1771 @@
+{
+  "width": 1920,
+  "height": 1080,
+  "exitStation": "central_terminal",
+  "secondExit": "clark_airport",
+  "expressStops": 5,
+  "stations": [
+    {
+      "id": "e_valenzuela",
+      "name": "E. Valenzuela",
+      "x": 112,
+      "y": 160,
+      "label": "n",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": 3,
+        "y": -14
+      }
+    },
+    {
+      "id": "quirino",
+      "name": "Quirino",
+      "x": 268,
+      "y": 160,
+      "label": "n",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": 2,
+        "y": -16
+      }
+    },
+    {
+      "id": "common_terminal",
+      "name": "Common Terminal",
+      "x": 446,
+      "y": 158,
+      "label": "n",
+      "interchange": true,
+      "major": true,
+      "fontSize": 30,
+      "labelOffset": {
+        "x": -1,
+        "y": -29
+      }
+    },
+    {
+      "id": "tandang_sora_b",
+      "name": "Tandang Sora",
+      "x": 496,
+      "y": 276,
+      "label": "e",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": 1,
+        "y": 1
+      }
+    },
+    {
+      "id": "quezon_ave",
+      "name": "Quezon Ave.",
+      "x": 538,
+      "y": 385,
+      "label": "e",
+      "fontSize": 18
+    },
+    {
+      "id": "guadalupe",
+      "name": "Guadalupe",
+      "x": 600,
+      "y": 510,
+      "label": "e",
+      "interchange": true,
+      "major": true,
+      "fontSize": 30,
+      "labelOffset": {
+        "x": -5,
+        "y": 9
+      }
+    },
+    {
+      "id": "kalayaan",
+      "name": "Kalayaan",
+      "x": 650,
+      "y": 610,
+      "label": "e",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": -5,
+        "y": 0
+      }
+    },
+    {
+      "id": "camp_aguinaldo",
+      "name": "Camp Aguinaldo",
+      "x": 700,
+      "y": 730,
+      "label": "e",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": -5,
+        "y": -1
+      }
+    },
+    {
+      "id": "shaw_blvd",
+      "name": "Shaw blvd",
+      "x": 740,
+      "y": 850,
+      "label": "e",
+      "fontSize": 18
+    },
+    {
+      "id": "anonas",
+      "name": "Anonas",
+      "x": 800,
+      "y": 1010,
+      "label": "se",
+      "interchange": true,
+      "major": true,
+      "fontSize": 28,
+      "labelOffset": {
+        "x": -8,
+        "y": 2
+      }
+    },
+    {
+      "id": "pitx",
+      "name": "PITX",
+      "x": 537,
+      "y": 175,
+      "label": "n",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": -3,
+        "y": -5
+      }
+    },
+    {
+      "id": "mia_road",
+      "name": "MIA Road",
+      "x": 640,
+      "y": 200,
+      "label": "n",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": 0,
+        "y": -7
+      }
+    },
+    {
+      "id": "redemptorist",
+      "name": "Redemptorist Aseana",
+      "x": 759,
+      "y": 224,
+      "label": "n",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": 22,
+        "y": -13
+      }
+    },
+    {
+      "id": "libertad",
+      "name": "Libertad",
+      "x": 920,
+      "y": 250,
+      "label": "s",
+      "fontSize": 18
+    },
+    {
+      "id": "san_fernando",
+      "name": "San Fernando",
+      "x": 1030,
+      "y": 260,
+      "label": "ne",
+      "interchange": true,
+      "major": true,
+      "fontSize": 30,
+      "labelOffset": {
+        "x": -49,
+        "y": -14
+      }
+    },
+    {
+      "id": "united_nations",
+      "name": "United Nations",
+      "x": 1190,
+      "y": 260,
+      "label": "s",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": 4,
+        "y": -1
+      }
+    },
+    {
+      "id": "pedro_gil",
+      "name": "Pedro Gil",
+      "x": 1331,
+      "y": 260,
+      "label": "n",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": 1,
+        "y": -1
+      }
+    },
+    {
+      "id": "yamaha_monumento",
+      "name": "Yamaha Monumento",
+      "x": 1493,
+      "y": 245,
+      "label": "e",
+      "interchange": true,
+      "major": true,
+      "fontSize": 30
+    },
+    {
+      "id": "las_pinas",
+      "name": "Las Pinas",
+      "x": 1622,
+      "y": 330,
+      "label": "ne",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": -5,
+        "y": 9
+      }
+    },
+    {
+      "id": "zapote",
+      "name": "Zapote",
+      "x": 1719,
+      "y": 406,
+      "label": "ne",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": -4,
+        "y": 10
+      }
+    },
+    {
+      "id": "ortigas_p",
+      "name": "Ortigas",
+      "x": 1817,
+      "y": 482,
+      "label": "w",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": 117,
+        "y": 1
+      }
+    },
+    {
+      "id": "niog",
+      "name": "Niog",
+      "x": 1746,
+      "y": 603,
+      "label": "e",
+      "fontSize": 18
+    },
+    {
+      "id": "bambang",
+      "name": "Bambang",
+      "x": 1650,
+      "y": 730,
+      "label": "e",
+      "interchange": true,
+      "major": true,
+      "fontSize": 30,
+      "labelOffset": {
+        "x": 3,
+        "y": 5
+      }
+    },
+    {
+      "id": "antipolo",
+      "name": "Antipolo Masinag",
+      "x": 1558,
+      "y": 804,
+      "label": "nw",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": 37,
+        "y": -8
+      }
+    },
+    {
+      "id": "marikina",
+      "name": "Marikina-Pasig",
+      "x": 1460,
+      "y": 870,
+      "label": "se",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": -18,
+        "y": -3
+      }
+    },
+    {
+      "id": "bocaue",
+      "name": "Bocaue",
+      "x": 1320,
+      "y": 940,
+      "label": "e",
+      "interchange": true,
+      "major": true,
+      "fontSize": 30,
+      "labelOffset": {
+        "x": 0,
+        "y": 16
+      }
+    },
+    {
+      "id": "santolan",
+      "name": "Santolan",
+      "x": 1166,
+      "y": 976,
+      "label": "n",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": -1,
+        "y": -4
+      }
+    },
+    {
+      "id": "katipunan",
+      "name": "Katipunan",
+      "x": 938,
+      "y": 1000,
+      "label": "n",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": 2,
+        "y": -2
+      }
+    },
+    {
+      "id": "betty_go",
+      "name": "Betty Go-Belmonte",
+      "x": 672,
+      "y": 1006,
+      "label": "n",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": 3,
+        "y": 82
+      }
+    },
+    {
+      "id": "gilmore",
+      "name": "Gilmore",
+      "x": 546,
+      "y": 996,
+      "label": "n",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": 1,
+        "y": -2
+      }
+    },
+    {
+      "id": "j_ruiz",
+      "name": "J. Ruiz",
+      "x": 413,
+      "y": 984,
+      "label": "n",
+      "fontSize": 20,
+      "labelOffset": {
+        "x": -1,
+        "y": -1
+      }
+    },
+    {
+      "id": "v_mapa",
+      "name": "V. Mapa",
+      "x": 271,
+      "y": 972,
+      "label": "n",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": -2,
+        "y": 0
+      }
+    },
+    {
+      "id": "pureza",
+      "name": "Pureza",
+      "x": 143,
+      "y": 955,
+      "label": "s",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": 0,
+        "y": -5
+      }
+    },
+    {
+      "id": "legarda",
+      "name": "Legarda",
+      "x": 139,
+      "y": 843,
+      "label": "e",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": -4,
+        "y": 0
+      }
+    },
+    {
+      "id": "senate_deped",
+      "name": "Senate DepEd",
+      "x": 143,
+      "y": 724,
+      "label": "w",
+      "interchange": true,
+      "major": true,
+      "fontSize": 25,
+      "labelOffset": {
+        "x": 48,
+        "y": -40
+      }
+    },
+    {
+      "id": "recto",
+      "name": "Recto",
+      "x": 139,
+      "y": 606,
+      "label": "e",
+      "fontSize": 18
+    },
+    {
+      "id": "lawton",
+      "name": "Lawton",
+      "x": 132,
+      "y": 494,
+      "label": "sw",
+      "interchange": true,
+      "major": true,
+      "fontSize": 28,
+      "labelOffset": {
+        "x": 12,
+        "y": -76
+      }
+    },
+    {
+      "id": "tutuban",
+      "name": "Tutuban Terminal",
+      "x": 132,
+      "y": 382,
+      "label": "e",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": -5,
+        "y": 9
+      }
+    },
+    {
+      "id": "divisoria",
+      "name": "Divisoria",
+      "x": 249,
+      "y": 297,
+      "label": "w",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": 42,
+        "y": -37
+      }
+    },
+    {
+      "id": "pier_4",
+      "name": "Pier 4",
+      "x": 345,
+      "y": 233,
+      "label": "w",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": 23,
+        "y": -30
+      }
+    },
+    {
+      "id": "clark_airport",
+      "name": "Clark Airport",
+      "x": 911,
+      "y": 67,
+      "label": "e",
+      "fontSize": 18
+    },
+    {
+      "id": "angeles",
+      "name": "Angeles",
+      "x": 906,
+      "y": 187,
+      "label": "e",
+      "interchange": true,
+      "major": true,
+      "fontSize": 30,
+      "labelOffset": {
+        "x": -4,
+        "y": -20
+      }
+    },
+    {
+      "id": "apalit",
+      "name": "Apalit",
+      "x": 1088,
+      "y": 394,
+      "label": "e",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": -5,
+        "y": -4
+      }
+    },
+    {
+      "id": "calumpit",
+      "name": "Calumpit",
+      "x": 1135,
+      "y": 508,
+      "label": "e",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": -10,
+        "y": -7
+      }
+    },
+    {
+      "id": "malolos",
+      "name": "Malolos",
+      "x": 1180,
+      "y": 620,
+      "label": "e",
+      "interchange": true,
+      "major": true,
+      "fontSize": 30
+    },
+    {
+      "id": "guguinto",
+      "name": "Guguinto",
+      "x": 1232,
+      "y": 734,
+      "label": "e",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": -2,
+        "y": 0
+      }
+    },
+    {
+      "id": "balagtas",
+      "name": "Balagtas",
+      "x": 1281,
+      "y": 847,
+      "label": "e",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": -2,
+        "y": -5
+      }
+    },
+    {
+      "id": "baclaran",
+      "name": "Baclaran",
+      "x": 806,
+      "y": 293,
+      "label": "w",
+      "fontSize": 18
+    },
+    {
+      "id": "gil_puyat",
+      "name": "Gil Puyat",
+      "x": 737,
+      "y": 367,
+      "label": "e",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": -2,
+        "y": -5
+      }
+    },
+    {
+      "id": "boni",
+      "name": "Boni",
+      "x": 667,
+      "y": 441,
+      "label": "e",
+      "fontSize": 18
+    },
+    {
+      "id": "buendia",
+      "name": "Buendia",
+      "x": 505,
+      "y": 684,
+      "label": "e",
+      "interchange": true,
+      "major": true,
+      "fontSize": 25
+    },
+    {
+      "id": "ayala",
+      "name": "Ayala",
+      "x": 474,
+      "y": 836,
+      "label": "s",
+      "fontSize": 18
+    },
+    {
+      "id": "magallanes",
+      "name": "Magallanes",
+      "x": 333,
+      "y": 836,
+      "label": "s",
+      "fontSize": 18
+    },
+    {
+      "id": "taft_ave",
+      "name": "Taft Ave.",
+      "x": 254,
+      "y": 724,
+      "label": "n",
+      "fontSize": 18
+    },
+    {
+      "id": "sucat",
+      "name": "Sucat",
+      "x": 840,
+      "y": 440,
+      "label": "ne",
+      "interchange": true,
+      "major": true,
+      "fontSize": 30,
+      "labelOffset": {
+        "x": -30,
+        "y": -10
+      }
+    },
+    {
+      "id": "taytay",
+      "name": "Taytay",
+      "x": 257,
+      "y": 494,
+      "label": "n",
+      "fontSize": 18
+    },
+    {
+      "id": "east_road",
+      "name": "East Road",
+      "x": 352,
+      "y": 536,
+      "label": "ne",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": 3,
+        "y": 19
+      }
+    },
+    {
+      "id": "bgc",
+      "name": "BGC",
+      "x": 429,
+      "y": 612,
+      "label": "ne",
+      "fontSize": 20,
+      "labelOffset": {
+        "x": 0,
+        "y": 8
+      }
+    },
+    {
+      "id": "san_juan",
+      "name": "San Juan",
+      "x": 588,
+      "y": 785,
+      "label": "sw",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": 27,
+        "y": -1
+      }
+    },
+    {
+      "id": "cainta",
+      "name": "Cainta",
+      "x": 674,
+      "y": 889,
+      "label": "sw",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": 13,
+        "y": -9
+      }
+    },
+    {
+      "id": "regalado",
+      "name": "Regalado",
+      "x": 1001,
+      "y": 437,
+      "label": "n",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": -3,
+        "y": -6
+      }
+    },
+    {
+      "id": "mindanao",
+      "name": "Mindanao",
+      "x": 1276,
+      "y": 436,
+      "label": "e",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": -7,
+        "y": 3
+      }
+    },
+    {
+      "id": "dona_carmen",
+      "name": "Dona Carmen",
+      "x": 880,
+      "y": 540,
+      "label": "e",
+      "fontSize": 20
+    },
+    {
+      "id": "manggahan",
+      "name": "Manggahan",
+      "x": 920,
+      "y": 630,
+      "label": "e",
+      "fontSize": 20
+    },
+    {
+      "id": "batasan",
+      "name": "Batasan",
+      "x": 980,
+      "y": 730,
+      "label": "e",
+      "fontSize": 20
+    },
+    {
+      "id": "don_antonio",
+      "name": "Don Antonio",
+      "x": 1052,
+      "y": 854,
+      "label": "e",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": -3,
+        "y": 4
+      }
+    },
+    {
+      "id": "tandang_sora_p",
+      "name": "Tandang Sora",
+      "x": 1040,
+      "y": 1042,
+      "label": "e",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": -7,
+        "y": 3
+      }
+    },
+    {
+      "id": "alabang",
+      "name": "Alabang",
+      "x": 1121,
+      "y": 741,
+      "label": "e",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": -25,
+        "y": 23
+      }
+    },
+    {
+      "id": "dr_santos",
+      "name": "Dr. Santos",
+      "x": 1400,
+      "y": 330,
+      "label": "s",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": -62,
+        "y": -36
+      }
+    },
+    {
+      "id": "tala",
+      "name": "Tala",
+      "x": 1420,
+      "y": 170,
+      "label": "w",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": 6,
+        "y": 0
+      }
+    },
+    {
+      "id": "sjdm",
+      "name": "San Jose del Monte",
+      "x": 1420,
+      "y": 70,
+      "label": "w",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": 7,
+        "y": 0
+      }
+    },
+    {
+      "id": "fpj",
+      "name": "Fernando Poe Jr.",
+      "x": 1598,
+      "y": 33,
+      "label": "e",
+      "fontSize": 18
+    },
+    {
+      "id": "balintawak",
+      "name": "Balintawak",
+      "x": 1547,
+      "y": 141,
+      "label": "e",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": -2,
+        "y": 7
+      }
+    },
+    {
+      "id": "fifth_ave",
+      "name": "5th Ave.",
+      "x": 1533,
+      "y": 364,
+      "label": "e",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": -116,
+        "y": 2
+      }
+    },
+    {
+      "id": "r_papa",
+      "name": "R. Papa",
+      "x": 1562,
+      "y": 459,
+      "label": "e",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": -110,
+        "y": 2
+      }
+    },
+    {
+      "id": "abad_santos",
+      "name": "Abad Santos",
+      "x": 1591,
+      "y": 552,
+      "label": "e",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": -160,
+        "y": 4
+      }
+    },
+    {
+      "id": "tayuman",
+      "name": "Tayuman",
+      "x": 1622,
+      "y": 648,
+      "label": "e",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": -134,
+        "y": 4
+      }
+    },
+    {
+      "id": "doroteo_jose",
+      "name": "Doroteo Jose",
+      "x": 1680,
+      "y": 820,
+      "label": "e",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": -3,
+        "y": -3
+      }
+    },
+    {
+      "id": "carriedo_g",
+      "name": "Carriedo",
+      "x": 1710,
+      "y": 900,
+      "label": "e",
+      "fontSize": 18,
+      "labelOffset": {
+        "x": -5,
+        "y": 0
+      }
+    },
+    {
+      "id": "central_terminal",
+      "name": "Central Terminal",
+      "x": 1740,
+      "y": 990,
+      "label": "e",
+      "exit": true,
+      "fontSize": 18,
+      "labelOffset": {
+        "x": -7,
+        "y": -8
+      }
+    }
+  ],
+  "lines": [
+    {
+      "id": "blue",
+      "name": "Blue",
+      "color": "#13b5ec",
+      "segments": [
+        [
+          {
+            "station": "e_valenzuela"
+          },
+          {
+            "station": "quirino"
+          },
+          {
+            "station": "common_terminal"
+          },
+          {
+            "station": "tandang_sora_b"
+          },
+          {
+            "station": "quezon_ave"
+          },
+          {
+            "station": "guadalupe"
+          },
+          {
+            "station": "kalayaan"
+          },
+          {
+            "station": "camp_aguinaldo"
+          },
+          {
+            "station": "shaw_blvd"
+          },
+          {
+            "station": "anonas"
+          },
+          {
+            "x": 830,
+            "y": 1080
+          }
+        ]
+      ]
+    },
+    {
+      "id": "purple",
+      "name": "Purple",
+      "color": "#9b4fe0",
+      "segments": [
+        [
+          {
+            "station": "common_terminal"
+          },
+          {
+            "station": "pitx"
+          },
+          {
+            "station": "mia_road"
+          },
+          {
+            "station": "redemptorist"
+          },
+          {
+            "station": "libertad"
+          },
+          {
+            "station": "san_fernando"
+          },
+          {
+            "station": "united_nations"
+          },
+          {
+            "station": "pedro_gil"
+          },
+          {
+            "station": "yamaha_monumento"
+          },
+          {
+            "station": "las_pinas"
+          },
+          {
+            "station": "zapote"
+          },
+          {
+            "station": "ortigas_p"
+          },
+          {
+            "station": "niog"
+          },
+          {
+            "station": "bambang"
+          },
+          {
+            "station": "antipolo"
+          },
+          {
+            "station": "marikina"
+          },
+          {
+            "station": "bocaue"
+          },
+          {
+            "station": "santolan"
+          },
+          {
+            "station": "katipunan"
+          },
+          {
+            "station": "anonas"
+          },
+          {
+            "station": "betty_go"
+          },
+          {
+            "station": "gilmore"
+          },
+          {
+            "station": "j_ruiz"
+          },
+          {
+            "station": "v_mapa"
+          },
+          {
+            "station": "pureza"
+          },
+          {
+            "station": "legarda"
+          },
+          {
+            "station": "senate_deped"
+          },
+          {
+            "station": "recto"
+          },
+          {
+            "station": "lawton"
+          },
+          {
+            "station": "tutuban"
+          },
+          {
+            "station": "divisoria"
+          },
+          {
+            "station": "pier_4"
+          },
+          {
+            "station": "common_terminal"
+          }
+        ]
+      ]
+    },
+    {
+      "id": "red",
+      "name": "Red",
+      "color": "#ff3b55",
+      "segments": [
+        [
+          {
+            "x": 910,
+            "y": -20
+          },
+          {
+            "station": "clark_airport"
+          },
+          {
+            "station": "angeles"
+          },
+          {
+            "station": "san_fernando"
+          },
+          {
+            "station": "apalit"
+          },
+          {
+            "station": "calumpit"
+          },
+          {
+            "station": "malolos"
+          },
+          {
+            "station": "guguinto"
+          },
+          {
+            "station": "balagtas"
+          },
+          {
+            "station": "bocaue"
+          },
+          {
+            "x": 1382,
+            "y": 1080
+          }
+        ]
+      ]
+    },
+    {
+      "id": "lime",
+      "name": "Lime",
+      "color": "#c6ff1a",
+      "segments": [
+        [
+          {
+            "station": "angeles"
+          },
+          {
+            "station": "baclaran"
+          },
+          {
+            "station": "gil_puyat"
+          },
+          {
+            "station": "boni"
+          },
+          {
+            "station": "guadalupe"
+          },
+          {
+            "x": 522,
+            "y": 598
+          },
+          {
+            "station": "buendia"
+          },
+          {
+            "station": "ayala"
+          },
+          {
+            "station": "magallanes"
+          },
+          {
+            "station": "taft_ave"
+          },
+          {
+            "station": "senate_deped"
+          }
+        ],
+        [
+          {
+            "station": "gil_puyat"
+          },
+          {
+            "station": "sucat"
+          }
+        ]
+      ]
+    },
+    {
+      "id": "orange",
+      "name": "Orange",
+      "color": "#ff6a1a",
+      "segments": [
+        [
+          {
+            "station": "lawton"
+          },
+          {
+            "station": "taytay"
+          },
+          {
+            "x": 312,
+            "y": 494
+          },
+          {
+            "station": "east_road"
+          },
+          {
+            "station": "bgc"
+          },
+          {
+            "station": "buendia"
+          },
+          {
+            "station": "san_juan"
+          },
+          {
+            "station": "cainta"
+          },
+          {
+            "station": "anonas"
+          }
+        ]
+      ]
+    },
+    {
+      "id": "pink",
+      "name": "Pink",
+      "color": "#ff3eb5",
+      "segments": [
+        [
+          {
+            "x": 1415,
+            "y": 0
+          },
+          {
+            "station": "sjdm"
+          },
+          {
+            "station": "tala"
+          },
+          {
+            "station": "dr_santos"
+          },
+          {
+            "station": "mindanao"
+          },
+          {
+            "station": "malolos"
+          },
+          {
+            "station": "alabang"
+          },
+          {
+            "station": "don_antonio"
+          },
+          {
+            "station": "tandang_sora_p"
+          },
+          {
+            "x": 1036,
+            "y": 1080
+          }
+        ],
+        [
+          {
+            "station": "sucat"
+          },
+          {
+            "station": "regalado"
+          },
+          {
+            "station": "mindanao"
+          }
+        ],
+        [
+          {
+            "station": "sucat"
+          },
+          {
+            "station": "dona_carmen"
+          },
+          {
+            "station": "manggahan"
+          },
+          {
+            "station": "batasan"
+          },
+          {
+            "station": "don_antonio"
+          }
+        ]
+      ]
+    },
+    {
+      "id": "green",
+      "name": "Green",
+      "color": "#2bea1f",
+      "segments": [
+        [
+          {
+            "x": 1620,
+            "y": 0
+          },
+          {
+            "station": "fpj"
+          },
+          {
+            "station": "balintawak"
+          },
+          {
+            "station": "yamaha_monumento"
+          },
+          {
+            "station": "fifth_ave"
+          },
+          {
+            "station": "r_papa"
+          },
+          {
+            "station": "abad_santos"
+          },
+          {
+            "station": "tayuman"
+          },
+          {
+            "station": "bambang"
+          },
+          {
+            "station": "doroteo_jose"
+          },
+          {
+            "station": "carriedo_g"
+          },
+          {
+            "station": "central_terminal"
+          },
+          {
+            "x": 1772,
+            "y": 1080
+          }
+        ]
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "a": "e_valenzuela",
+      "b": "quirino",
+      "line": "blue"
+    },
+    {
+      "a": "quirino",
+      "b": "common_terminal",
+      "line": "blue"
+    },
+    {
+      "a": "common_terminal",
+      "b": "tandang_sora_b",
+      "line": "blue"
+    },
+    {
+      "a": "tandang_sora_b",
+      "b": "quezon_ave",
+      "line": "blue"
+    },
+    {
+      "a": "quezon_ave",
+      "b": "guadalupe",
+      "line": "blue"
+    },
+    {
+      "a": "guadalupe",
+      "b": "kalayaan",
+      "line": "blue"
+    },
+    {
+      "a": "kalayaan",
+      "b": "camp_aguinaldo",
+      "line": "blue"
+    },
+    {
+      "a": "camp_aguinaldo",
+      "b": "shaw_blvd",
+      "line": "blue"
+    },
+    {
+      "a": "shaw_blvd",
+      "b": "anonas",
+      "line": "blue"
+    },
+    {
+      "a": "common_terminal",
+      "b": "pitx",
+      "line": "purple"
+    },
+    {
+      "a": "pitx",
+      "b": "mia_road",
+      "line": "purple"
+    },
+    {
+      "a": "mia_road",
+      "b": "redemptorist",
+      "line": "purple"
+    },
+    {
+      "a": "redemptorist",
+      "b": "libertad",
+      "line": "purple"
+    },
+    {
+      "a": "libertad",
+      "b": "san_fernando",
+      "line": "purple"
+    },
+    {
+      "a": "san_fernando",
+      "b": "united_nations",
+      "line": "purple"
+    },
+    {
+      "a": "united_nations",
+      "b": "pedro_gil",
+      "line": "purple"
+    },
+    {
+      "a": "pedro_gil",
+      "b": "yamaha_monumento",
+      "line": "purple"
+    },
+    {
+      "a": "yamaha_monumento",
+      "b": "las_pinas",
+      "line": "purple"
+    },
+    {
+      "a": "las_pinas",
+      "b": "zapote",
+      "line": "purple"
+    },
+    {
+      "a": "zapote",
+      "b": "ortigas_p",
+      "line": "purple"
+    },
+    {
+      "a": "ortigas_p",
+      "b": "niog",
+      "line": "purple"
+    },
+    {
+      "a": "niog",
+      "b": "bambang",
+      "line": "purple"
+    },
+    {
+      "a": "bambang",
+      "b": "antipolo",
+      "line": "purple"
+    },
+    {
+      "a": "antipolo",
+      "b": "marikina",
+      "line": "purple"
+    },
+    {
+      "a": "marikina",
+      "b": "bocaue",
+      "line": "purple"
+    },
+    {
+      "a": "bocaue",
+      "b": "santolan",
+      "line": "purple"
+    },
+    {
+      "a": "santolan",
+      "b": "katipunan",
+      "line": "purple"
+    },
+    {
+      "a": "katipunan",
+      "b": "anonas",
+      "line": "purple"
+    },
+    {
+      "a": "anonas",
+      "b": "betty_go",
+      "line": "purple"
+    },
+    {
+      "a": "betty_go",
+      "b": "gilmore",
+      "line": "purple"
+    },
+    {
+      "a": "gilmore",
+      "b": "j_ruiz",
+      "line": "purple"
+    },
+    {
+      "a": "j_ruiz",
+      "b": "v_mapa",
+      "line": "purple"
+    },
+    {
+      "a": "v_mapa",
+      "b": "pureza",
+      "line": "purple"
+    },
+    {
+      "a": "pureza",
+      "b": "legarda",
+      "line": "purple"
+    },
+    {
+      "a": "legarda",
+      "b": "senate_deped",
+      "line": "purple"
+    },
+    {
+      "a": "senate_deped",
+      "b": "recto",
+      "line": "purple"
+    },
+    {
+      "a": "recto",
+      "b": "lawton",
+      "line": "purple"
+    },
+    {
+      "a": "lawton",
+      "b": "tutuban",
+      "line": "purple"
+    },
+    {
+      "a": "tutuban",
+      "b": "divisoria",
+      "line": "purple"
+    },
+    {
+      "a": "divisoria",
+      "b": "pier_4",
+      "line": "purple"
+    },
+    {
+      "a": "pier_4",
+      "b": "common_terminal",
+      "line": "purple"
+    },
+    {
+      "a": "clark_airport",
+      "b": "angeles",
+      "line": "red"
+    },
+    {
+      "a": "angeles",
+      "b": "san_fernando",
+      "line": "red"
+    },
+    {
+      "a": "san_fernando",
+      "b": "apalit",
+      "line": "red"
+    },
+    {
+      "a": "apalit",
+      "b": "calumpit",
+      "line": "red"
+    },
+    {
+      "a": "calumpit",
+      "b": "malolos",
+      "line": "red"
+    },
+    {
+      "a": "malolos",
+      "b": "guguinto",
+      "line": "red"
+    },
+    {
+      "a": "guguinto",
+      "b": "balagtas",
+      "line": "red"
+    },
+    {
+      "a": "balagtas",
+      "b": "bocaue",
+      "line": "red"
+    },
+    {
+      "a": "angeles",
+      "b": "baclaran",
+      "line": "lime"
+    },
+    {
+      "a": "baclaran",
+      "b": "gil_puyat",
+      "line": "lime"
+    },
+    {
+      "a": "gil_puyat",
+      "b": "boni",
+      "line": "lime"
+    },
+    {
+      "a": "boni",
+      "b": "guadalupe",
+      "line": "lime"
+    },
+    {
+      "a": "guadalupe",
+      "b": "buendia",
+      "line": "lime"
+    },
+    {
+      "a": "buendia",
+      "b": "ayala",
+      "line": "lime"
+    },
+    {
+      "a": "ayala",
+      "b": "magallanes",
+      "line": "lime"
+    },
+    {
+      "a": "magallanes",
+      "b": "taft_ave",
+      "line": "lime"
+    },
+    {
+      "a": "taft_ave",
+      "b": "senate_deped",
+      "line": "lime"
+    },
+    {
+      "a": "gil_puyat",
+      "b": "sucat",
+      "line": "lime"
+    },
+    {
+      "a": "lawton",
+      "b": "taytay",
+      "line": "orange"
+    },
+    {
+      "a": "taytay",
+      "b": "east_road",
+      "line": "orange"
+    },
+    {
+      "a": "east_road",
+      "b": "bgc",
+      "line": "orange"
+    },
+    {
+      "a": "bgc",
+      "b": "buendia",
+      "line": "orange"
+    },
+    {
+      "a": "buendia",
+      "b": "san_juan",
+      "line": "orange"
+    },
+    {
+      "a": "san_juan",
+      "b": "cainta",
+      "line": "orange"
+    },
+    {
+      "a": "cainta",
+      "b": "anonas",
+      "line": "orange"
+    },
+    {
+      "a": "sjdm",
+      "b": "tala",
+      "line": "pink"
+    },
+    {
+      "a": "tala",
+      "b": "dr_santos",
+      "line": "pink"
+    },
+    {
+      "a": "dr_santos",
+      "b": "mindanao",
+      "line": "pink"
+    },
+    {
+      "a": "mindanao",
+      "b": "malolos",
+      "line": "pink"
+    },
+    {
+      "a": "malolos",
+      "b": "alabang",
+      "line": "pink"
+    },
+    {
+      "a": "alabang",
+      "b": "don_antonio",
+      "line": "pink"
+    },
+    {
+      "a": "don_antonio",
+      "b": "tandang_sora_p",
+      "line": "pink"
+    },
+    {
+      "a": "sucat",
+      "b": "regalado",
+      "line": "pink"
+    },
+    {
+      "a": "regalado",
+      "b": "mindanao",
+      "line": "pink"
+    },
+    {
+      "a": "sucat",
+      "b": "dona_carmen",
+      "line": "pink"
+    },
+    {
+      "a": "dona_carmen",
+      "b": "manggahan",
+      "line": "pink"
+    },
+    {
+      "a": "manggahan",
+      "b": "batasan",
+      "line": "pink"
+    },
+    {
+      "a": "batasan",
+      "b": "don_antonio",
+      "line": "pink"
+    },
+    {
+      "a": "fpj",
+      "b": "balintawak",
+      "line": "green"
+    },
+    {
+      "a": "balintawak",
+      "b": "yamaha_monumento",
+      "line": "green"
+    },
+    {
+      "a": "yamaha_monumento",
+      "b": "fifth_ave",
+      "line": "green"
+    },
+    {
+      "a": "fifth_ave",
+      "b": "r_papa",
+      "line": "green"
+    },
+    {
+      "a": "r_papa",
+      "b": "abad_santos",
+      "line": "green"
+    },
+    {
+      "a": "abad_santos",
+      "b": "tayuman",
+      "line": "green"
+    },
+    {
+      "a": "tayuman",
+      "b": "bambang",
+      "line": "green"
+    },
+    {
+      "a": "bambang",
+      "b": "doroteo_jose",
+      "line": "green"
+    },
+    {
+      "a": "doroteo_jose",
+      "b": "carriedo_g",
+      "line": "green"
+    },
+    {
+      "a": "carriedo_g",
+      "b": "central_terminal",
+      "line": "green"
+    }
+  ]
+}
