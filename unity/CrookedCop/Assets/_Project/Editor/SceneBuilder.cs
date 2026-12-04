@@ -81,7 +81,7 @@ namespace CrookedCop.EditorTools
 
             var boardGo = new GameObject("Board");
             var board = boardGo.AddComponent<BoardView>();
-            SetRefs(board, ("labelFont", TMP_Settings.defaultFontAsset));
+            SetRefs(board, ("labelFont", AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(UiKit.DisplayFont)));
             var input = boardGo.AddComponent<BoardInput>();
             SetRefs(input, ("board", board), ("focus", focus), ("orbit", orbit));
 
@@ -161,8 +161,25 @@ namespace CrookedCop.EditorTools
         static Sprite ArtSprite(string file) =>
             AssetDatabase.LoadAssetAtPath<Sprite>($"{Root}/Art/{file}.png") ?? throw new System.Exception($"Missing {Root}/Art/{file}.png");
 
+        // Fonts and panel shapes from Crooked Cop > Build UI Kit (UiKit.cs).
+        static TMP_FontAsset displayFont, textFont;
+        static Sprite round, roundLine, shadow;
+
+        enum Kind { Primary, Normal, Ghost }
+
+        // Screen layout, in reference pixels (1920 x 1080): a top bar, a left column (players, log),
+        // a right column (envelopes, chat), and the board in between with the action dock under it.
+        const float TopH = 96f, Gap = 20f, LeftW = 380f, RightW = 460f;
+        const float BoardMidX = (LeftW - RightW) / 2f; // centre of the board area, from screen centre
+
         static void BuildUi(GameController game, BoardInput input)
         {
+            displayFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(UiKit.DisplayFont) ?? throw new System.Exception("Run Crooked Cop > Build UI Kit first.");
+            textFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(UiKit.TextFont);
+            round = ArtSprite("ui/round");
+            roundLine = ArtSprite("ui/round-line");
+            shadow = ArtSprite("ui/shadow");
+
             var canvasGo = new GameObject("UI");
             var canvas = canvasGo.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
@@ -174,175 +191,268 @@ namespace CrookedCop.EditorTools
             var root = canvasGo.transform;
             var ui = canvasGo.AddComponent<GameUI>();
 
-            // Home
-            var home = Panel(root, "HomePanel", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0, 0, 0, 0.35f));
-            var homeCard = Card(home, "Card", new Vector2(720, 800));
+            // ---------- Home ----------
+            var home = Panel(root, "HomePanel", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.02f, 0.02f, 0.03f, 0.55f));
+            var homeCard = Card(home, "Card", new Vector2(640, 740));
             var logo = Img(homeCard, "Logo", ArtSprite("brand/logo-crooked-cop"));
-            Place(logo, 0.5f, 1f, new Vector2(0, -160), new Vector2(250, 250));
-            var sub = Text(homeCard, "Subtitle", "He swore to protect. He chose to betray.", 26, Palette.Accent);
-            sub.fontStyle = FontStyles.Italic;
-            Place(sub, 0.5f, 1f, new Vector2(0, -318), new Vector2(660, 40));
-            var nameIn = Input(homeCard, "NameInput", "Your name", new Vector2(0, -400));
-            var codeIn = Input(homeCard, "CodeInput", "Room code (to join)", new Vector2(0, -495));
-            var create = Button(homeCard, "CreateButton", "Create room", true);
-            Place(create, 0.5f, 0f, new Vector2(-150, 90), new Vector2(280, 88));
-            var join = Button(homeCard, "JoinButton", "Join room", false);
-            Place(join, 0.5f, 0f, new Vector2(150, 90), new Vector2(280, 88));
+            Place(logo, 0.5f, 1f, new Vector2(0, -150), new Vector2(230, 230));
+            var sub = Text(homeCard, "Tagline", "He swore to protect. He chose to betray.", 24, Palette.Accent, FontStyles.Italic);
+            Place(sub, 0.5f, 1f, new Vector2(0, -298), new Vector2(580, 36));
+            FieldLabel(homeCard, "NameLabel", "YOUR NAME", new Vector2(-280, -350));
+            var nameIn = Input(homeCard, "NameInput", "What should we call you?");
+            Place(nameIn, 0.5f, 1f, new Vector2(0, -405), new Vector2(560, 68));
+            var create = Button(homeCard, "CreateButton", "Create a room", Kind.Primary);
+            Place(create, 0.5f, 1f, new Vector2(0, -505), new Vector2(560, 76));
+            var or = Text(homeCard, "Or", "or join a room with its code", 20, Palette.InkMuted);
+            Place(or, 0.5f, 1f, new Vector2(0, -582), new Vector2(560, 30));
+            var codeIn = Input(homeCard, "CodeInput", "ABCD");
+            Place(codeIn, 0.5f, 1f, new Vector2(-110, -650), new Vector2(340, 72));
+            codeIn.textComponent.alignment = TextAlignmentOptions.Center;
+            codeIn.textComponent.characterSpacing = 40;
+            codeIn.textComponent.font = displayFont;
+            codeIn.textComponent.fontSize = 40;
+            ((TextMeshProUGUI)codeIn.placeholder).alignment = TextAlignmentOptions.Center;
+            ((TextMeshProUGUI)codeIn.placeholder).characterSpacing = 40;
+            ((TextMeshProUGUI)codeIn.placeholder).font = displayFont;
+            ((TextMeshProUGUI)codeIn.placeholder).fontSize = 40;
+            var join = Button(homeCard, "JoinButton", "Join", Kind.Normal);
+            Place(join, 0.5f, 1f, new Vector2(180, -650), new Vector2(200, 72));
 
-            // Lobby
-            var lobby = Panel(root, "LobbyPanel", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0, 0, 0, 0.35f));
-            var lobbyCard = Card(lobby, "Card", new Vector2(780, 760));
-            ((RectTransform)lobbyCard).anchoredPosition = new Vector2(-180, 0);
-            var roomLabel = Text(lobbyCard, "RoomLabel", "ROOM CODE", 24, Palette.InkMuted, FontStyles.Bold);
-            Place(roomLabel, 0.5f, 1f, new Vector2(0, -60), new Vector2(700, 36));
-            var code = Text(lobbyCard, "Code", "ABCD", 110, Palette.Accent, FontStyles.Bold);
-            code.characterSpacing = 30;
-            Place(code, 0.5f, 1f, new Vector2(0, -150), new Vector2(700, 130));
-            var players = Text(lobbyCard, "Players", "", 32, Palette.Ink);
+            // ---------- Lobby ----------
+            var lobby = Panel(root, "LobbyPanel", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.02f, 0.02f, 0.03f, 0.55f));
+            var lobbyCard = Card(lobby, "Card", new Vector2(760, 780));
+            ((RectTransform)lobbyCard).anchoredPosition = new Vector2(-(RightW + Gap) / 2f, 0);
+            var roomLabel = Text(lobbyCard, "RoomLabel", "ROOM CODE", 20, Palette.InkMuted, FontStyles.Bold);
+            roomLabel.characterSpacing = 12;
+            Place(roomLabel, 0.5f, 1f, new Vector2(0, -56), new Vector2(700, 30));
+            var code = Display(lobbyCard, "Code", "ABCD", 120, Palette.Accent);
+            code.characterSpacing = 28;
+            Place(code, 0.5f, 1f, new Vector2(0, -140), new Vector2(700, 130));
+            var shareHint = Text(lobbyCard, "Share", "Share this code with your friends.", 20, Palette.InkMuted);
+            Place(shareHint, 0.5f, 1f, new Vector2(0, -222), new Vector2(700, 30));
+            var playersBox = Box(lobbyCard, "PlayersBox", Palette.Bar);
+            Place(playersBox, 0.5f, 1f, new Vector2(0, -400), new Vector2(660, 300));
+            var players = Text(playersBox, "Players", "", 28, Palette.Ink);
             players.alignment = TextAlignmentOptions.TopLeft;
-            Place(players, 0.5f, 1f, new Vector2(0, -400), new Vector2(620, 320));
-            var hint = Text(lobbyCard, "Hint", "", 24, Palette.InkMuted);
-            Place(hint, 0.5f, 0f, new Vector2(0, 190), new Vector2(700, 90));
-            var start = Button(lobbyCard, "StartButton", "Start game", true);
-            Place(start, 0.5f, 0f, new Vector2(-150, 80), new Vector2(280, 88));
-            var lobbyLeave = Button(lobbyCard, "LeaveButton", "Leave", false);
-            Place(lobbyLeave, 0.5f, 0f, new Vector2(150, 80), new Vector2(280, 88));
+            players.lineSpacing = 18;
+            Stretch(players, 28, 22);
+            var hint = Text(lobbyCard, "Hint", "", 22, Palette.InkMuted);
+            Place(hint, 0.5f, 0f, new Vector2(0, 168), new Vector2(680, 80));
+            var start = Button(lobbyCard, "StartButton", "Start game", Kind.Primary);
+            Place(start, 0.5f, 0f, new Vector2(-140, 74), new Vector2(260, 76));
+            var lobbyLeave = Button(lobbyCard, "LeaveButton", "Leave", Kind.Ghost);
+            Place(lobbyLeave, 0.5f, 0f, new Vector2(140, 74), new Vector2(260, 76));
 
-            // HUD
+            // ---------- HUD ----------
             var hud = Panel(root, "HudPanel", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0, 0, 0, 0));
             hud.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
-            var top = Panel(hud, "TopBar", new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -170), Vector2.zero, Palette.Panel);
-            var phase = Text(top, "Phase", "Round 1 of 15 · Setup", 30, Palette.Ink, FontStyles.Bold);
-            phase.alignment = TextAlignmentOptions.Left;
-            Place(phase, 0f, 1f, new Vector2(40, -50), new Vector2(700, 60), new Vector2(0, 0.5f));
-            var timer = Text(top, "Timer", "0:45", 60, Palette.Ink, FontStyles.Bold);
-            Place(timer, 0.5f, 1f, new Vector2(0, -50), new Vector2(240, 80));
-            var leave = Button(top, "LeaveButton", "Leave", false);
-            Place(leave, 1f, 1f, new Vector2(-40, -50), new Vector2(160, 64), new Vector2(1, 0.5f));
-            var goal = Text(top, "Goal", "", 26, Palette.Ink);
-            Place(goal, 0.5f, 0f, new Vector2(0, 40), new Vector2(1760, 60));
 
-            var hover = Text(hud, "Hover", "", 30, Palette.Accent, FontStyles.Bold);
-            Place(hover, 0.5f, 1f, new Vector2(0, -205), new Vector2(900, 44));
+            // Top bar: round and phase on the left with your goal under them, the clock in the middle.
+            var top = Panel(hud, "TopBar", new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -TopH), Vector2.zero, Palette.Bar);
+            var topLine = Panel(top, "Line", new Vector2(0, 0), new Vector2(1, 0), Vector2.zero, new Vector2(0, 2), Palette.Line);
+            topLine.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+            var miniLogo = Img(top, "Logo", ArtSprite("brand/logo-crooked-cop-128"));
+            Place(miniLogo, 0f, 0.5f, new Vector2(Gap + 32, 0), new Vector2(64, 64));
+            var roundText = Display(top, "Round", "ROUND 1 / 15", 26, Palette.Accent);
+            roundText.alignment = TextAlignmentOptions.Left;
+            roundText.textWrappingMode = TextWrappingModes.NoWrap;
+            Place(roundText, 0f, 1f, new Vector2(Gap + 82, -30), new Vector2(220, 36), new Vector2(0, 0.5f));
+            var phaseChip = Box(top, "PhaseChip", Palette.BandSetup, false);
+            Place(phaseChip, 0f, 1f, new Vector2(Gap + 290, -30), new Vector2(240, 34), new Vector2(0, 0.5f));
+            var phase = Text(phaseChip, "Phase", "SETUP", 17, Color.white, FontStyles.Bold);
+            phase.characterSpacing = 8;
+            Stretch(phase, 10, 0);
+            var goal = Text(top, "Goal", "", 19, Palette.InkMuted);
+            goal.alignment = TextAlignmentOptions.Left;
+            goal.textWrappingMode = TextWrappingModes.NoWrap;
+            goal.overflowMode = TextOverflowModes.Ellipsis;
+            Place(goal, 0f, 1f, new Vector2(Gap + 82, -68), new Vector2(720, 30), new Vector2(0, 0.5f));
+            var timer = Display(top, "Timer", "0:45", 56, Palette.Ink);
+            Place(timer, 0.5f, 0.5f, new Vector2(BoardMidX, 0), new Vector2(240, 80));
+            var leave = Button(top, "LeaveButton", "Leave", Kind.Ghost);
+            Place(leave, 1f, 0.5f, new Vector2(-Gap, 0), new Vector2(120, 52), new Vector2(1, 0.5f));
+            SmallText(leave, 20);
 
-            // Right column: envelopes above, chat (built below, shared with the lobby) underneath.
-            var envPanel = Panel(hud, "EnvelopesPanel", new Vector2(1, 1), new Vector2(1, 1), Vector2.zero, Vector2.zero, Palette.Panel);
-            Place(envPanel, 1f, 1f, new Vector2(-32, -190), new Vector2(512, 330), new Vector2(1, 1));
-            var envHead = Text(envPanel, "Heading", "YOUR ENVELOPES", 22, Palette.InkMuted, FontStyles.Bold);
-            envHead.alignment = TextAlignmentOptions.Left;
-            Place(envHead, 0f, 1f, new Vector2(24, -28), new Vector2(460, 32), new Vector2(0, 0.5f));
-            var envelopes = Text(envPanel, "Envelopes", "", 21, Palette.InkSoft);
-            envelopes.alignment = TextAlignmentOptions.TopLeft;
-            envelopes.overflowMode = TextOverflowModes.Ellipsis;
-            Place(envelopes, 0.5f, 0.5f, new Vector2(0, -20), new Vector2(464, 270));
+            // Left column: who's playing, then what's happened.
+            var playersPanel = Box(hud, "PlayersPanel", Palette.Panel);
+            Place(playersPanel, 0f, 1f, new Vector2(Gap, -TopH - Gap), new Vector2(LeftW, 380), new Vector2(0, 1));
+            Heading(playersPanel, "PLAYERS");
+            var roster = Text(playersPanel, "Roster", "", 20, Palette.InkSoft);
+            roster.alignment = TextAlignmentOptions.TopLeft;
+            roster.overflowMode = TextOverflowModes.Ellipsis;
+            roster.lineSpacing = -6;
+            Stretch(roster, 20, 14, 52);
 
-            var logPanel = Panel(hud, "LogPanel", Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero, Palette.Panel);
-            Place(logPanel, 0f, 0f, new Vector2(32, 250), new Vector2(540, 290), new Vector2(0, 0));
-            var logHead = Text(logPanel, "Heading", "DISPATCH LOG", 22, Palette.InkMuted, FontStyles.Bold);
-            logHead.alignment = TextAlignmentOptions.Left;
-            Place(logHead, 0f, 1f, new Vector2(24, -28), new Vector2(490, 32), new Vector2(0, 0.5f));
-            var log = Text(logPanel, "Log", "", 20, Palette.InkSoft);
+            var logPanel = Box(hud, "LogPanel", Palette.Panel);
+            var lrt = (RectTransform)logPanel.transform;
+            lrt.anchorMin = new Vector2(0, 0); lrt.anchorMax = new Vector2(0, 1);
+            lrt.offsetMin = new Vector2(Gap, Gap);
+            lrt.offsetMax = new Vector2(Gap + LeftW, -TopH - Gap - 380 - 16);
+            Heading(logPanel, "DISPATCH LOG");
+            var log = Text(logPanel, "Log", "", 18, Palette.InkSoft);
             log.alignment = TextAlignmentOptions.BottomLeft;
             log.overflowMode = TextOverflowModes.Truncate;
-            Place(log, 0.5f, 0.5f, new Vector2(0, -18), new Vector2(492, 232));
+            log.lineSpacing = -4;
+            log.paragraphSpacing = 8;
+            Stretch(log, 20, 14, 52);
 
-            // The turn line sits on its own pill, so it stays readable over any part of the board.
-            var turnPill = Panel(hud, "TurnPill", new Vector2(0.5f, 0), new Vector2(0.5f, 0), Vector2.zero, Vector2.zero, Palette.Panel);
-            Place(turnPill, 0.5f, 0f, new Vector2(-150, 200), new Vector2(1000, 60));
-            var turn = Text(turnPill, "Turn", "", 28, Palette.Ink, FontStyles.Bold);
-            Place(turn, 0.5f, 0.5f, Vector2.zero, new Vector2(960, 54));
+            // Right column: your envelopes; the chat (built below, shared with the lobby) sits under them.
+            const float envH = 360f;
+            var envPanel = Box(hud, "EnvelopesPanel", Palette.Panel);
+            Place(envPanel, 1f, 1f, new Vector2(-Gap, -TopH - Gap), new Vector2(RightW, envH), new Vector2(1, 1));
+            Heading(envPanel, "YOUR ENVELOPES");
+            var envelopes = Text(envPanel, "Envelopes", "", 19, Palette.InkSoft);
+            envelopes.alignment = TextAlignmentOptions.TopLeft;
+            envelopes.overflowMode = TextOverflowModes.Ellipsis;
+            envelopes.lineSpacing = -4;
+            Stretch(envelopes, 20, 14, 52);
 
-            // Action bar: Move and the finish button as buttons, Express / Search / Arrest as the
-            // web's action cards.
-            var bar = new GameObject("ActionBar", typeof(RectTransform)).GetComponent<RectTransform>();
-            bar.SetParent(hud, false);
-            Place(bar, 0.5f, 0f, new Vector2(-150, 90), new Vector2(1100, 130));
+            // Over the board: the hovered station's name, and the camera buttons at its top right.
+            var hoverBox = Box(hud, "Hover", Palette.Bar);
+            Place(hoverBox, 0.5f, 1f, new Vector2(BoardMidX, -TopH - Gap - 24), new Vector2(380, 48));
+            var hover = Display(hoverBox, "Text", "", 26, Palette.Accent);
+            Stretch(hover, 12, 0);
+
+            var camCol = new GameObject("CameraButtons", typeof(RectTransform)).GetComponent<RectTransform>();
+            camCol.SetParent(hud, false);
+            Place(camCol, 1f, 1f, new Vector2(-RightW - Gap * 2, -TopH - Gap), new Vector2(64, 3 * 64 + 2 * 8), new Vector2(1, 1));
+            var camLayout = camCol.gameObject.AddComponent<UnityEngine.UI.VerticalLayoutGroup>();
+            camLayout.spacing = 8;
+            camLayout.childControlWidth = camLayout.childControlHeight = false;
+            camLayout.childForceExpandWidth = camLayout.childForceExpandHeight = false;
+            RectTransform CamButton(string n, string label, float size)
+            {
+                var b = Button(camCol, n, label, Kind.Normal);
+                b.sizeDelta = new Vector2(64, 64);
+                SmallText(b, size);
+                return b;
+            }
+            var zoomIn = CamButton("ZoomIn", "+", 36);
+            var zoomOut = CamButton("ZoomOut", "−", 36);
+            var center = CamButton("Recenter", "Me", 20);
+
+            // Action dock under the board (ActionDock.tsx): what to do now on top, the actions below.
+            var dock = Card(hud, "Dock", new Vector2(1000, 186));
+            Place(dock, 0.5f, 0f, new Vector2(BoardMidX, Gap), new Vector2(1000, 186), new Vector2(0.5f, 0f));
+            var turn = Display(dock, "Turn", "", 28, Palette.Ink);
+            turn.textWrappingMode = TextWrappingModes.NoWrap;
+            turn.overflowMode = TextOverflowModes.Ellipsis;
+            Place(turn, 0.5f, 1f, new Vector2(0, -32), new Vector2(940, 40));
+            var bar = new GameObject("Actions", typeof(RectTransform)).GetComponent<RectTransform>();
+            bar.SetParent(dock, false);
+            Place(bar, 0.5f, 0f, new Vector2(0, 16), new Vector2(960, 112), new Vector2(0.5f, 0f));
             var layout = bar.gameObject.AddComponent<UnityEngine.UI.HorizontalLayoutGroup>();
-            layout.spacing = 16;
+            layout.spacing = 14;
             layout.childAlignment = TextAnchor.MiddleCenter;
             layout.childControlWidth = layout.childControlHeight = false;
             layout.childForceExpandWidth = layout.childForceExpandHeight = false;
-            UnityEngine.UI.Button BarButton(string n, string label, bool primary)
+            UnityEngine.UI.Button BarButton(string n, string label, Kind kind)
             {
-                var b = Button(bar, n, label, primary);
-                b.sizeDelta = new Vector2(190, 92);
+                var b = Button(bar, n, label, kind);
+                b.sizeDelta = new Vector2(170, 72);
+                SmallText(b, 26);
                 return b.GetComponent<UnityEngine.UI.Button>();
             }
-            UnityEngine.UI.Button CardButton(string n, string card, string label)
+            UnityEngine.UI.Button CardButton(string n, string card)
             {
-                var b = Button(bar, n, label, false);
-                b.sizeDelta = new Vector2(190, 122);
+                var b = Button(bar, n, "", Kind.Normal);
+                b.sizeDelta = new Vector2(168, 108);
                 var btn = b.GetComponent<UnityEngine.UI.Button>();
                 btn.image.sprite = ArtSprite("cards/" + card);
                 btn.image.type = UnityEngine.UI.Image.Type.Simple;
                 btn.image.preserveAspect = true;
                 btn.image.color = Color.white;
+                Object.DestroyImmediate(b.Find("Line")?.gameObject);
                 btn.GetComponentInChildren<TextMeshProUGUI>().gameObject.SetActive(false); // the card has its title
                 var frame = b.gameObject.AddComponent<UnityEngine.UI.Outline>();
                 frame.effectColor = Palette.Accent;
-                frame.effectDistance = new Vector2(5, -5);
+                frame.effectDistance = new Vector2(4, -4);
                 frame.enabled = false;
                 return btn;
             }
-            var move = BarButton("MoveButton", "Move", false);
-            var express = CardButton("ExpressButton", "card-express", "Express");
-            var search = CardButton("SearchButton", "card-search", "Search");
-            var arrest = CardButton("ArrestButton", "card-arrest", "Arrest");
-            var finish = BarButton("FinishButton", "End turn", true);
+            var move = BarButton("MoveButton", "Move", Kind.Normal);
+            var express = CardButton("ExpressButton", "card-express");
+            var search = CardButton("SearchButton", "card-search");
+            var arrest = CardButton("ArrestButton", "card-arrest");
+            var finish = BarButton("FinishButton", "End turn", Kind.Primary);
 
-            // Camera controls, on the left above the log.
-            var zoomIn = Button(hud, "ZoomIn", "+", false);
-            Place(zoomIn, 0f, 0f, new Vector2(32, 750), new Vector2(80, 70), new Vector2(0, 0));
-            var zoomOut = Button(hud, "ZoomOut", "−", false);
-            Place(zoomOut, 0f, 0f, new Vector2(32, 670), new Vector2(80, 70), new Vector2(0, 0));
-            var center = Button(hud, "Recenter", "Me", false);
-            Place(center, 0f, 0f, new Vector2(32, 590), new Vector2(80, 70), new Vector2(0, 0));
-            center.GetComponentInChildren<TextMeshProUGUI>().fontSize = 26;
+            // ---------- End ----------
+            var end = Panel(hud, "EndPanel", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.02f, 0.02f, 0.03f, 0.6f));
+            var endCard = Card(end, "Card", new Vector2(760, 520));
+            ((RectTransform)endCard).anchoredPosition = new Vector2(BoardMidX, 0);
+            var endBand = Box(endCard, "Band", Palette.BandPolice, false);
+            Place(endBand, 0.5f, 1f, new Vector2(0, -8), new Vector2(744, 150), new Vector2(0.5f, 1f));
+            var endKicker = Text(endBand, "Kicker", "FINAL VERDICT", 18, new Color(1, 1, 1, 0.85f), FontStyles.Bold);
+            endKicker.characterSpacing = 25;
+            Place(endKicker, 0.5f, 1f, new Vector2(0, -32), new Vector2(700, 30));
+            var endTitle = Display(endBand, "Title", "", 64, Palette.Ink);
+            Place(endTitle, 0.5f, 0f, new Vector2(0, 50), new Vector2(720, 80));
+            var endReason = Text(endCard, "Reason", "", 26, Palette.InkSoft);
+            Place(endReason, 0.5f, 0.5f, new Vector2(0, -10), new Vector2(680, 170));
+            var rematch = Button(endCard, "RematchButton", "Play again", Kind.Primary);
+            Place(rematch, 0.5f, 0f, new Vector2(-140, 60), new Vector2(260, 76));
+            var endLeave = Button(endCard, "LeaveButton", "Leave", Kind.Ghost);
+            Place(endLeave, 0.5f, 0f, new Vector2(140, 60), new Vector2(260, 76));
 
-            // End
-            var end = Panel(hud, "EndPanel", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0, 0, 0, 0.55f));
-            var endCard = Card(end, "Card", new Vector2(800, 520));
-            ((RectTransform)endCard).anchoredPosition = new Vector2(-180, 0);
-            var endTitle = Text(endCard, "Title", "", 64, Palette.Accent, FontStyles.Bold);
-            Place(endTitle, 0.5f, 1f, new Vector2(0, -90), new Vector2(760, 90));
-            var endReason = Text(endCard, "Reason", "", 30, Palette.Ink);
-            Place(endReason, 0.5f, 0.5f, new Vector2(0, 10), new Vector2(720, 200));
-            var rematch = Button(endCard, "RematchButton", "Play again", true);
-            Place(rematch, 0.5f, 0f, new Vector2(-150, 80), new Vector2(280, 88));
-            var endLeave = Button(endCard, "LeaveButton", "Leave", false);
-            Place(endLeave, 0.5f, 0f, new Vector2(150, 80), new Vector2(280, 88));
+            // ---------- Chat ----------
+            var chatPanel = BuildChat(root, game, TopH + Gap + envH + 16f);
 
-            // Chat: the right column, in the lobby and during and after the game.
-            var chatPanel = BuildChat(root, game);
+            // Sound toggles, top right on every screen (beside Leave in the game).
+            var musicBtn = Button(root, "MusicButton", "Music", Kind.Ghost);
+            Place(musicBtn, 1f, 1f, new Vector2(-Gap - 120 - 12, -TopH / 2f), new Vector2(132, 52), new Vector2(1, 0.5f));
+            SmallText(musicBtn, 20);
+            var fxBtn = Button(root, "EffectsButton", "Sound", Kind.Ghost);
+            Place(fxBtn, 1f, 1f, new Vector2(-Gap - 120 - 12 - 132 - 12, -TopH / 2f), new Vector2(132, 52), new Vector2(1, 0.5f));
+            SmallText(fxBtn, 20);
 
-            // Sound toggles, top right on every screen.
-            var musicBtn = Button(root, "MusicButton", "♪ On", false);
-            Place(musicBtn, 1f, 1f, new Vector2(-220, -50), new Vector2(130, 64), new Vector2(1, 0.5f));
-            musicBtn.GetComponentInChildren<TextMeshProUGUI>().fontSize = 24;
-            var fxBtn = Button(root, "EffectsButton", "FX On", false);
-            Place(fxBtn, 1f, 1f, new Vector2(-360, -50), new Vector2(130, 64), new Vector2(1, 0.5f));
-            fxBtn.GetComponentInChildren<TextMeshProUGUI>().fontSize = 24;
+            // ---------- Phase banner (Panels.tsx PhaseBanner) ----------
+            var banner = new GameObject("PhaseBanner", typeof(RectTransform), typeof(CanvasGroup)).GetComponent<RectTransform>();
+            banner.SetParent(root, false);
+            banner.anchorMin = new Vector2(0, 0.5f); banner.anchorMax = new Vector2(1, 0.5f);
+            banner.sizeDelta = new Vector2(0, 230);
+            banner.GetComponent<CanvasGroup>().blocksRaycasts = false;
+            var band = banner.gameObject.AddComponent<UnityEngine.UI.Image>();
+            band.color = Palette.BandPolice;
+            band.raycastTarget = false;
+            var bandEdgeTop = Panel(banner, "EdgeTop", new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -4), Vector2.zero, new Color(0, 0, 0, 0.35f));
+            var bandEdgeBottom = Panel(banner, "EdgeBottom", new Vector2(0, 0), new Vector2(1, 0), Vector2.zero, new Vector2(0, 4), new Color(0, 0, 0, 0.35f));
+            bandEdgeTop.GetComponent<UnityEngine.UI.Image>().raycastTarget = bandEdgeBottom.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+            var bKicker = Text(banner, "Kicker", "ROUND 1 OF 15", 20, new Color(1, 1, 1, 0.85f), FontStyles.Bold);
+            bKicker.characterSpacing = 25;
+            Place(bKicker, 0.5f, 0.5f, new Vector2(0, 70), new Vector2(1400, 30));
+            var bTitle = Display(banner, "Title", "Police Phase", 96, Palette.Ink);
+            Place(bTitle, 0.5f, 0.5f, new Vector2(0, 2), new Vector2(1600, 110));
+            var bSub = Text(banner, "Sub", "", 24, Palette.Accent, FontStyles.Bold);
+            Place(bSub, 0.5f, 0.5f, new Vector2(0, -74), new Vector2(1400, 34));
+            banner.gameObject.SetActive(false);
 
-            // Role card, shown when roles are dealt (Panels.tsx RoleReveal).
-            var roleCard = Panel(root, "RoleCard", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0, 0, 0, 0.6f));
-            var rc = Card(roleCard, "Card", new Vector2(700, 800));
+            // ---------- Role card (Panels.tsx RoleReveal) ----------
+            var roleCard = Panel(root, "RoleCard", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.02f, 0.02f, 0.03f, 0.7f));
+            var rc = Card(roleCard, "Card", new Vector2(680, 820));
             var roleImg = Img(rc, "Art", ArtSprite("roles/role-cop-01"));
-            roleImg.preserveAspect = true;
-            Place(roleImg, 0.5f, 1f, new Vector2(0, -230), new Vector2(620, 398));
-            var roleTitle = Text(rc, "Title", "", 46, Palette.Accent, FontStyles.Bold);
-            Place(roleTitle, 0.5f, 1f, new Vector2(0, -475), new Vector2(640, 60));
-            var roleBody = Text(rc, "Body", "", 26, Palette.InkSoft);
-            Place(roleBody, 0.5f, 1f, new Vector2(0, -590), new Vector2(620, 160));
-            var roleOk = Button(rc, "OkButton", "Got it", true);
-            Place(roleOk, 0.5f, 0f, new Vector2(0, 60), new Vector2(260, 80));
+            Place(roleImg, 0.5f, 1f, new Vector2(0, -224), new Vector2(620, 400));
+            var roleKicker = Text(rc, "Kicker", "YOUR ROLE", 18, Palette.InkMuted, FontStyles.Bold);
+            roleKicker.characterSpacing = 25;
+            Place(roleKicker, 0.5f, 1f, new Vector2(0, -452), new Vector2(620, 28));
+            var roleTitle = Display(rc, "Title", "", 52, Palette.Accent);
+            Place(roleTitle, 0.5f, 1f, new Vector2(0, -500), new Vector2(640, 64));
+            var roleBody = Text(rc, "Body", "", 23, Palette.InkSoft);
+            Place(roleBody, 0.5f, 1f, new Vector2(0, -610), new Vector2(600, 150));
+            var roleOk = Button(rc, "OkButton", "Got it", Kind.Primary);
+            Place(roleOk, 0.5f, 0f, new Vector2(0, 48), new Vector2(260, 72));
             roleCard.gameObject.SetActive(false);
 
-            // Toast (above everything)
-            var toast = Panel(root, "Toast", new Vector2(0.5f, 0), new Vector2(0.5f, 0), Vector2.zero, Vector2.zero, Palette.PanelSolid);
-            Place(toast, 0.5f, 0f, new Vector2(-150, 280), new Vector2(1000, 70));
-            var toastText = Text(toast, "Text", "", 28, Palette.Ink);
-            Place(toastText, 0.5f, 0.5f, Vector2.zero, new Vector2(960, 64));
+            // ---------- Toast (above everything) ----------
+            var toast = Box(root, "Toast", Palette.Bar);
+            Place(toast, 0.5f, 0f, new Vector2(BoardMidX, Gap + 186 + 16), new Vector2(900, 60), new Vector2(0.5f, 0f));
+            toast.Find("Line").GetComponent<UnityEngine.UI.Image>().color = Palette.Accent;
+            var toastText = Text(toast, "Text", "", 22, Palette.Ink);
+            Stretch(toastText, 20, 6);
             toast.gameObject.SetActive(false);
+
+            // Every text not given the display face uses Inter (including the stock dropdown and inputs).
+            foreach (var t in canvasGo.GetComponentsInChildren<TMP_Text>(true))
+                if (t.font != displayFont) t.font = textFont;
 
             SetRefs(ui, ("game", game), ("boardInput", input),
                 ("homePanel", home.gameObject), ("lobbyPanel", lobby.gameObject), ("hudPanel", hud.gameObject), ("endPanel", end.gameObject),
@@ -351,15 +461,17 @@ namespace CrookedCop.EditorTools
                 ("createButton", create.GetComponent<UnityEngine.UI.Button>()), ("joinButton", join.GetComponent<UnityEngine.UI.Button>()),
                 ("lobbyCode", code), ("lobbyPlayers", players), ("lobbyHint", hint),
                 ("startButton", start.GetComponent<UnityEngine.UI.Button>()), ("lobbyLeaveButton", lobbyLeave.GetComponent<UnityEngine.UI.Button>()),
-                ("phaseText", phase), ("timerText", timer), ("goalText", goal), ("turnText", turn),
+                ("roundText", roundText), ("phaseText", phase), ("phaseChip", phaseChip.GetComponent<UnityEngine.UI.Image>()),
+                ("timerText", timer), ("goalText", goal), ("turnText", turn), ("rosterText", roster),
                 ("envelopesText", envelopes), ("logText", log), ("hoverText", hover),
                 ("moveButton", move), ("expressButton", express), ("searchButton", search), ("arrestButton", arrest), ("finishButton", finish),
                 ("hudLeaveButton", leave.GetComponent<UnityEngine.UI.Button>()),
                 ("zoomInButton", zoomIn.GetComponent<UnityEngine.UI.Button>()), ("zoomOutButton", zoomOut.GetComponent<UnityEngine.UI.Button>()),
                 ("recenterButton", center.GetComponent<UnityEngine.UI.Button>()),
-                ("endTitle", endTitle), ("endReason", endReason),
+                ("endBand", endBand.GetComponent<UnityEngine.UI.Image>()), ("endTitle", endTitle), ("endReason", endReason),
                 ("rematchButton", rematch.GetComponent<UnityEngine.UI.Button>()), ("endLeaveButton", endLeave.GetComponent<UnityEngine.UI.Button>()),
                 ("musicButton", musicBtn.GetComponent<UnityEngine.UI.Button>()), ("effectsButton", fxBtn.GetComponent<UnityEngine.UI.Button>()),
+                ("banner", banner.GetComponent<CanvasGroup>()), ("bannerBand", band), ("bannerKicker", bKicker), ("bannerTitle", bTitle), ("bannerSub", bSub),
                 ("roleCard", roleCard.gameObject), ("roleImage", roleImg), ("roleTitle", roleTitle), ("roleBody", roleBody),
                 ("roleOkButton", roleOk.GetComponent<UnityEngine.UI.Button>()),
                 ("heisterArt", ArtSprite("roles/role-heister-01")), ("traitorArt", ArtSprite("roles/role-crooked-01")), ("policeArt", ArtSprite("roles/role-cop-01")),
@@ -367,45 +479,60 @@ namespace CrookedCop.EditorTools
         }
 
         // The chat panel: a row of channel tabs and a DM picker, the scrolling message list, and a message box.
-        static RectTransform BuildChat(Transform root, GameController game)
+        // It fills the right column below `topInset`.
+        static RectTransform BuildChat(Transform root, GameController game, float topInset)
         {
-            var panel = Panel(root, "ChatPanel", new Vector2(1, 0), new Vector2(1, 0), Vector2.zero, Vector2.zero, Palette.Panel);
-            Place(panel, 1f, 0f, new Vector2(-32, 250), new Vector2(512, 330), new Vector2(1, 0));
+            var panel = Box(root, "ChatPanel", Palette.Panel);
+            var prt = (RectTransform)panel.transform;
+            prt.anchorMin = new Vector2(1, 0); prt.anchorMax = new Vector2(1, 1);
+            prt.pivot = new Vector2(1, 0.5f);
+            prt.offsetMin = new Vector2(-Gap - RightW, Gap);
+            prt.offsetMax = new Vector2(-Gap, -topInset);
             var chat = panel.gameObject.AddComponent<ChatUI>();
 
             var tabs = new GameObject("Tabs", typeof(RectTransform)).GetComponent<RectTransform>();
             tabs.SetParent(panel, false);
-            Place(tabs, 0.5f, 1f, new Vector2(0, -30), new Vector2(480, 44));
+            tabs.anchorMin = new Vector2(0, 1); tabs.anchorMax = new Vector2(1, 1);
+            tabs.pivot = new Vector2(0.5f, 1f);
+            tabs.offsetMin = new Vector2(16, -56); tabs.offsetMax = new Vector2(-16, -14);
             var row = tabs.gameObject.AddComponent<UnityEngine.UI.HorizontalLayoutGroup>();
             row.spacing = 6;
             row.childAlignment = TextAnchor.MiddleLeft;
             row.childControlWidth = row.childControlHeight = false;
             row.childForceExpandWidth = row.childForceExpandHeight = false;
-            var tab = Button(tabs, "TabTemplate", "All", false);
-            tab.sizeDelta = new Vector2(108, 40);
-            var tabText = tab.GetComponentInChildren<TextMeshProUGUI>();
-            tabText.fontSize = 20;
+            var tab = Button(tabs, "TabTemplate", "All", Kind.Normal);
+            tab.sizeDelta = new Vector2(104, 40);
+            var tabText = SmallText(tab, 18);
             tabText.textWrappingMode = TextWrappingModes.NoWrap;
+            Object.DestroyImmediate(tab.Find("Line").gameObject);
 
             var dropGo = TMP_DefaultControls.CreateDropdown(UiResources);
             dropGo.name = "DmPicker";
             dropGo.transform.SetParent(tabs, false);
             ((RectTransform)dropGo.transform).sizeDelta = new Vector2(100, 40);
             var drop = dropGo.GetComponent<TMP_Dropdown>();
+            drop.image.sprite = round;
+            drop.image.type = UnityEngine.UI.Image.Type.Sliced;
             drop.image.color = Palette.Button;
-            drop.captionText.fontSize = 20;
+            drop.captionText.fontSize = 18;
             drop.captionText.color = Palette.Ink;
-            drop.itemText.fontSize = 22;
+            drop.itemText.fontSize = 20;
             drop.template.GetComponent<UnityEngine.UI.Image>().color = Palette.PanelSolid;
             drop.itemText.color = Palette.Ink;
             drop.template.sizeDelta = new Vector2(240, drop.template.sizeDelta.y);
 
-            // Message list: a ScrollRect over one growing text block.
+            // A hairline under the tabs.
+            var rule = Panel(panel, "Rule", new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -68), new Vector2(0, -66), Palette.Line);
+            rule.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+
+            // Message list: a ScrollRect over one growing text block, between the tabs and the input.
             var view = new GameObject("List", typeof(RectTransform), typeof(UnityEngine.UI.RectMask2D)).GetComponent<RectTransform>();
             view.SetParent(panel, false);
-            Place(view, 0.5f, 0.5f, new Vector2(0, 12), new Vector2(472, 186));
-            var content = Text(view, "Messages", "", 21, Palette.InkSoft);
+            view.anchorMin = Vector2.zero; view.anchorMax = Vector2.one;
+            view.offsetMin = new Vector2(20, 90); view.offsetMax = new Vector2(-16, -76);
+            var content = Text(view, "Messages", "", 19, Palette.InkSoft);
             content.alignment = TextAlignmentOptions.BottomLeft;
+            content.lineSpacing = -4;
             var crt = (RectTransform)content.transform;
             crt.anchorMin = new Vector2(0, 0); crt.anchorMax = new Vector2(1, 0);
             crt.pivot = new Vector2(0.5f, 0f);
@@ -419,22 +546,22 @@ namespace CrookedCop.EditorTools
             scroll.scrollSensitivity = 30;
             view.gameObject.AddComponent<UnityEngine.UI.Image>().color = new Color(0, 0, 0, 0.001f); // catches scroll and drag
 
-            var input = Input(panel, "MessageInput", "Message everyone…", Vector2.zero);
-            Place(input, 0f, 0f, new Vector2(20, 18), new Vector2(360, 56), new Vector2(0, 0));
-            input.textComponent.fontSize = 22;
-            ((TextMeshProUGUI)input.placeholder).fontSize = 22;
+            var input = Input(panel, "MessageInput", "Message everyone…");
+            Place(input, 0f, 0f, new Vector2(16, 16), new Vector2(RightW - 32 - 100 - 10, 58), new Vector2(0, 0));
+            input.textComponent.fontSize = 20;
+            ((TextMeshProUGUI)input.placeholder).fontSize = 20;
             input.lineType = TMP_InputField.LineType.SingleLine;
             input.characterLimit = 500;
-            var send = Button(panel, "SendButton", "Send", true);
-            Place(send, 1f, 0f, new Vector2(-20, 18), new Vector2(104, 56), new Vector2(1, 0));
-            send.GetComponentInChildren<TextMeshProUGUI>().fontSize = 24;
-            var muted = Text(panel, "Muted", "", 20, Palette.InkMuted);
-            Place(muted, 0.5f, 0f, new Vector2(0, 46), new Vector2(470, 56));
+            var send = Button(panel, "SendButton", "Send", Kind.Primary);
+            Place(send, 1f, 0f, new Vector2(-16, 16), new Vector2(100, 58), new Vector2(1, 0));
+            SmallText(send, 22);
+            var muted = Text(panel, "Muted", "", 18, Palette.InkMuted);
+            Place(muted, 0.5f, 0f, new Vector2(0, 44), new Vector2(RightW - 40, 56));
 
             SetRefs(chat, ("game", game), ("tabRow", tabs), ("tabTemplate", tab.GetComponent<UnityEngine.UI.Button>()),
                 ("dmPicker", drop), ("scroll", scroll), ("list", content), ("input", input),
                 ("sendButton", send.GetComponent<UnityEngine.UI.Button>()), ("mutedNote", muted));
-            return panel;
+            return (RectTransform)panel.transform;
         }
 
         static UnityEngine.UI.Image Img(Transform parent, string name, Sprite sprite)
@@ -448,6 +575,7 @@ namespace CrookedCop.EditorTools
             return img;
         }
 
+        // A flat, square-cornered fill (full-screen dimmers, bars, hairlines).
         static RectTransform Panel(Transform parent, string name, Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin, Vector2 offsetMax, Color color)
         {
             var go = new GameObject(name, typeof(RectTransform), typeof(UnityEngine.UI.Image));
@@ -457,21 +585,69 @@ namespace CrookedCop.EditorTools
             rt.anchorMax = anchorMax;
             rt.offsetMin = offsetMin;
             rt.offsetMax = offsetMax;
-            var img = go.GetComponent<UnityEngine.UI.Image>();
-            img.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
-            img.type = UnityEngine.UI.Image.Type.Sliced;
-            img.color = color;
+            go.GetComponent<UnityEngine.UI.Image>().color = color;
             return rt;
         }
 
+        // A rounded panel (the web's .panel): a fill with a 2 px border in --line.
+        static RectTransform Box(Transform parent, string name, Color color, bool line = true)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(UnityEngine.UI.Image));
+            var rt = go.GetComponent<RectTransform>();
+            rt.SetParent(parent, false);
+            var img = go.GetComponent<UnityEngine.UI.Image>();
+            img.sprite = round;
+            img.type = UnityEngine.UI.Image.Type.Sliced;
+            img.color = color;
+            if (line)
+            {
+                var l = new GameObject("Line", typeof(RectTransform), typeof(UnityEngine.UI.Image)).GetComponent<RectTransform>();
+                l.SetParent(rt, false);
+                l.anchorMin = Vector2.zero; l.anchorMax = Vector2.one;
+                l.offsetMin = l.offsetMax = Vector2.zero;
+                var li = l.GetComponent<UnityEngine.UI.Image>();
+                li.sprite = roundLine;
+                li.type = UnityEngine.UI.Image.Type.Sliced;
+                li.color = Palette.Line;
+                li.raycastTarget = false;
+            }
+            return rt;
+        }
+
+        // A floating card: a rounded panel over a soft shadow. Content goes on the returned root.
         static RectTransform Card(Transform parent, string name, Vector2 size)
         {
-            var rt = Panel(parent, name, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, Palette.Panel);
+            var rt = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
+            rt.SetParent(parent, false);
             rt.sizeDelta = size;
-            var outline = rt.gameObject.AddComponent<UnityEngine.UI.Outline>();
-            outline.effectColor = Palette.BoardEdge;
-            outline.effectDistance = new Vector2(2, -2);
+            var sh = Img(rt, "Shadow", shadow);
+            sh.preserveAspect = false;
+            sh.type = UnityEngine.UI.Image.Type.Sliced;
+            sh.color = new Color(0, 0, 0, 0.6f);
+            var srt = (RectTransform)sh.transform;
+            srt.anchorMin = Vector2.zero; srt.anchorMax = Vector2.one;
+            srt.offsetMin = new Vector2(-36, -48); srt.offsetMax = new Vector2(36, 28);
+            var fill = Box(rt, "Fill", Palette.Panel);
+            fill.anchorMin = Vector2.zero; fill.anchorMax = Vector2.one;
+            fill.offsetMin = fill.offsetMax = Vector2.zero;
+            fill.GetComponent<UnityEngine.UI.Image>().raycastTarget = true; // clicks on the card don't reach the board
             return rt;
+        }
+
+        static void Heading(Transform panel, string text)
+        {
+            var h = Text(panel, "Heading", text, 16, Palette.InkMuted, FontStyles.Bold);
+            h.characterSpacing = 14;
+            h.alignment = TextAlignmentOptions.Left;
+            Place(h, 0f, 1f, new Vector2(20, -28), new Vector2(400, 26), new Vector2(0, 0.5f));
+        }
+
+        static void FieldLabel(Transform parent, string name, string text, Vector2 topLeft)
+        {
+            var t = Text(parent, name, text, 16, Palette.InkMuted, FontStyles.Bold);
+            t.characterSpacing = 12;
+            t.alignment = TextAlignmentOptions.Left;
+            Place(t, 0.5f, 1f, topLeft, new Vector2(400, 24), new Vector2(0, 0.5f));
         }
 
         static void Place(Component c, float ax, float ay, Vector2 pos, Vector2 size, Vector2? pivot = null)
@@ -483,11 +659,22 @@ namespace CrookedCop.EditorTools
             rt.sizeDelta = size;
         }
 
+        // Fill the parent, inset `x` at the sides, `y` at the bottom, and `top` (or `y`) at the top.
+        static void Stretch(Component c, float x, float y, float? top = null)
+        {
+            var rt = (RectTransform)c.transform;
+            rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.offsetMin = new Vector2(x, y);
+            rt.offsetMax = new Vector2(-x, -(top ?? y));
+        }
+
         static TextMeshProUGUI Text(Transform parent, string name, string text, float size, Color color, FontStyles style = FontStyles.Normal)
         {
             var go = new GameObject(name, typeof(RectTransform));
             go.transform.SetParent(parent, false);
             var t = go.AddComponent<TextMeshProUGUI>();
+            t.font = textFont;
             t.text = text;
             t.fontSize = size;
             t.color = color;
@@ -497,44 +684,75 @@ namespace CrookedCop.EditorTools
             return t;
         }
 
-        static RectTransform Button(Transform parent, string name, string label, bool primary)
+        // Headings, numbers and the clock: Lilita One, like the web's --display.
+        static TextMeshProUGUI Display(Transform parent, string name, string text, float size, Color color)
         {
-            var go = TMP_DefaultControls.CreateButton(UiResources);
-            go.name = name;
-            go.transform.SetParent(parent, false);
-            var b = go.GetComponent<UnityEngine.UI.Button>();
-            b.image.color = primary ? Palette.ButtonPrimary : Palette.Button;
+            var t = Text(parent, name, text, size, color);
+            t.font = displayFont;
+            return t;
+        }
+
+        static TextMeshProUGUI SmallText(Component button, float size)
+        {
+            var t = button.GetComponentInChildren<TextMeshProUGUI>(true);
+            t.fontSize = size;
+            return t;
+        }
+
+        static RectTransform Button(Transform parent, string name, string label, Kind kind)
+        {
+            var rt = Box(parent, name, kind == Kind.Primary ? Palette.ButtonPrimary : kind == Kind.Ghost ? Palette.Panel : Palette.Button, kind != Kind.Primary);
+            rt.sizeDelta = new Vector2(200, 64);
+            var b = rt.gameObject.AddComponent<UnityEngine.UI.Button>();
+            b.targetGraphic = rt.GetComponent<UnityEngine.UI.Image>();
             var colors = b.colors;
             colors.normalColor = Color.white;
-            colors.highlightedColor = new Color(1.15f, 1.15f, 1.15f, 1f);
+            colors.highlightedColor = new Color(1.18f, 1.18f, 1.18f, 1f);
+            colors.selectedColor = Color.white;
             colors.pressedColor = new Color(0.8f, 0.8f, 0.8f, 1f);
             colors.disabledColor = new Color(1f, 1f, 1f, 0.35f);
             colors.colorMultiplier = 1.2f;
+            colors.fadeDuration = 0.08f;
             b.colors = colors;
-            var t = go.GetComponentInChildren<TextMeshProUGUI>();
-            t.text = label;
-            t.fontSize = 32;
-            t.fontStyle = FontStyles.Bold;
-            t.color = primary ? Palette.InkOnAccent : Palette.Ink;
-            return (RectTransform)go.transform;
+            var t = Text(rt, "Label", label, 28, kind == Kind.Primary ? Palette.InkOnAccent : Palette.Ink, FontStyles.Bold);
+            Stretch(t, 8, 0);
+            return rt;
         }
 
-        static TMP_InputField Input(Transform parent, string name, string placeholder, Vector2 pos)
+        static TMP_InputField Input(Transform parent, string name, string placeholder)
         {
             var go = TMP_DefaultControls.CreateInputField(UiResources);
             go.name = name;
             go.transform.SetParent(parent, false);
-            Place(go.transform, 0.5f, 1f, pos, new Vector2(600, 76));
             var field = go.GetComponent<TMP_InputField>();
-            field.image.color = Palette.Button;
-            field.textComponent.fontSize = 32;
+            field.image.sprite = round;
+            field.image.type = UnityEngine.UI.Image.Type.Sliced;
+            field.image.color = Palette.Bar;
+            var l = Img(go.transform, "Line", roundLine);
+            l.preserveAspect = false;
+            l.type = UnityEngine.UI.Image.Type.Sliced;
+            l.color = Palette.Line;
+            var lrt = (RectTransform)l.transform;
+            lrt.anchorMin = Vector2.zero; lrt.anchorMax = Vector2.one;
+            lrt.offsetMin = lrt.offsetMax = Vector2.zero;
+            l.transform.SetAsFirstSibling();
+            var area = (RectTransform)field.textViewport;
+            area.offsetMin = new Vector2(18, 6); area.offsetMax = new Vector2(-18, -6);
+            field.textComponent.font = textFont;
+            field.textComponent.fontSize = 28;
             field.textComponent.color = Palette.Ink;
+            field.textComponent.alignment = TextAlignmentOptions.Left;
             var ph = (TextMeshProUGUI)field.placeholder;
+            ph.font = textFont;
             ph.text = placeholder;
-            ph.fontSize = 32;
+            ph.fontSize = 28;
+            ph.fontStyle = FontStyles.Normal;
             ph.color = Palette.InkMuted;
+            ph.alignment = TextAlignmentOptions.Left;
             field.characterLimit = 24;
             field.caretColor = Palette.Accent;
+            field.caretWidth = 2;
+            field.selectionColor = new Color(Palette.Accent.r, Palette.Accent.g, Palette.Accent.b, 0.35f);
             return field;
         }
     }

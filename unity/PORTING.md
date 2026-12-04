@@ -72,6 +72,8 @@ The scene is generated: after changing the HUD layout or materials, run **Crooke
 | Tokens (shield / diamond like `Token.tsx`), slide animation, name tags | `Scripts/Board/PawnView.cs` |
 | Token sprites, generated from the `Token.tsx` shapes | **Crooked Cop → Generate Token Art** (`Editor/TokenArt.cs`) |
 | Import settings for board and UI art | `Editor/ArtImporter.cs` |
+| Fonts (Lilita One, Inter; OFL, in `Fonts/`) as TextMeshPro assets, and the rounded panel sprites (`Art/ui/`) | **Crooked Cop → Build UI Kit** (`Editor/UiKit.cs`) |
+| HUD: top bar, players roster, dispatch log, envelopes, action dock, phase banner | `Editor/SceneBuilder.cs` (layout), `Scripts/UI/GameUI.cs` (contents) |
 | Tap/drag/pinch/scroll camera, follows your own token ("Me" recentres) | `Scripts/Board/BoardInput.cs` + Cinemachine `BoardCam` |
 | Music, chime, timer ticks, role stingers (offline port of `sound.ts`) | `Scripts/Audio/Synth.cs`, `SoundBank.cs`, `SoundDirector.cs` |
 | Chat: All / Police / Heisters / DM tabs, unread counts | `Scripts/UI/ChatUI.cs` |
@@ -83,7 +85,7 @@ The scene is generated: after changing the HUD layout or materials, run **Crooke
 ### Still to build
 
 - Ultimate, Stealth and Sabotage buttons, accusation voting, lobby settings screen, round track.
-- Volume slider, a settings shell, telemetry. Fonts are still LiberationSans (the web uses Lilita One and Inter).
+- Volume slider, a settings shell, telemetry.
 - Facilitator mode (needs a C# engine) and the table display.
 - WebGL: `RealtimeTopic` uses `System.Net.WebSockets`, which WebGL lacks. A WebGL build needs a small
   JavaScript WebSocket bridge behind the same events.

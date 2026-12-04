@@ -47,6 +47,8 @@ namespace CrookedCop.EditorTools
 
             // The name-tag pill stretches sideways without bending its round ends.
             if (file == "pill") ti.spriteBorder = new Vector4(60, 60, 60, 60);
+            // Rounded panels and their shadow (UiKit.cs) keep their corners when stretched.
+            if (assetPath.Contains("/Art/ui/")) ti.spriteBorder = file == "shadow" ? new Vector4(50, 50, 50, 50) : new Vector4(20, 20, 20, 20);
         }
     }
 }

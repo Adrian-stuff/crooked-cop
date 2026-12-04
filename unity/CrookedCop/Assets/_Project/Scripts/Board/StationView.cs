@@ -70,7 +70,7 @@ namespace CrookedCop.Board
         {
             var size = s.FontSize ?? (s.Major ? 24f : 15f);
             var tmp = board.FlatText(transform, "Label", s.Name.ToUpperInvariant(), size, Palette.Ink, BoardView.OrderLabel);
-            tmp.fontStyle = FontStyles.Bold;
+            tmp.fontStyle = FontStyles.Normal; // Lilita One is already heavy
             tmp.outlineWidth = 0.22f;          // the web's 5-unit board-colour stroke behind each letter
             tmp.outlineColor = Palette.Board;
 

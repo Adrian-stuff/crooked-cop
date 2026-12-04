@@ -38,6 +38,13 @@ namespace CrookedCop.Core
         public static readonly Color InkMuted = Hex("#9AA3B2");     // --muted
         public static readonly Color InkOnAccent = Hex("#1A1406");
         public static readonly Color Danger = Hex("#FF4D4D");
+        public static readonly Color Bar = Hex("#0D0F13");          // top bar and status strip
+        public static readonly Color Line = Hex("#3D424F");         // panel borders (--line)
+        public static readonly Color BandHeister = Hex("#B33A3A");  // phase colours (--red, --navy, --green, --slate)
+        public static readonly Color BandPolice = Hex("#1F3A5F");
+        public static readonly Color BandInfo = Hex("#3F7D4F");
+        public static readonly Color BandSetup = Hex("#3A4453");
+        public static readonly Color BandEnded = Hex("#6B5320");
 
         // One colour per seat, in join order (same as the web client's src/game/identity.ts).
         static readonly Color[] Seats =

@@ -100,7 +100,7 @@ namespace CrookedCop.Board
 
             text = board.FlatText(body, "Text", "", role == Role.Heister ? 23f : 25f, Color.white, 0);
             text.alignment = TextAlignmentOptions.Baseline;
-            text.fontStyle = FontStyles.Bold;
+            text.fontStyle = FontStyles.Normal;
             text.transform.localPosition = new Vector3(0, 0.002f, -(role == Role.Heister ? 8f : 9f) * BoardView.Scale);
 
             // Handcuffs: a red cross with a dark outline (Board.tsx .cuffs).

@@ -85,8 +85,14 @@ namespace CrookedCop.Board
         public void SetFollowTarget(Vector3? target, bool follow)
         {
             var first = target.HasValue && !followTarget.HasValue;
+            var lost = !target.HasValue && followTarget.HasValue;
             followTarget = target;
-            if (!target.HasValue) { following = false; return; }
+            if (!target.HasValue)
+            {
+                following = false;
+                if (lost) Recenter(); // your token left the board (or you left the game): show the whole board
+                return;
+            }
             if (follow || first)
             {
                 if (!following && first) Radius = followRadius;

@@ -87,6 +87,7 @@ namespace CrookedCop
         {
             if (State == s) { Changed?.Invoke(); return; }
             State = s;
+            if (s == RunState.Home) input.SetFollowTarget(null, false);
             StateChanged?.Invoke(s);
             Changed?.Invoke();
         }
@@ -114,7 +115,12 @@ namespace CrookedCop
             // A freshly dealt role (once per game) and the start of each of your turns.
             var me = Me;
             if (v.Phase == Phase.Lobby) dealt = null;
-            else if (dealt == null && me != null && me.Role != Role.Unknown) { dealt = me.Role; RoleDealt?.Invoke(me.Role); }
+            else if (dealt == null && me != null && me.Role != Role.Unknown)
+            {
+                // Only while roles are fresh: resuming into a game under way doesn't replay the reveal.
+                dealt = me.Role;
+                if (v.Phase == Phase.Setup) RoleDealt?.Invoke(me.Role);
+            }
             var mine = IsMyTurn || (v.Phase == Phase.Info && me != null && Moves.IsOfficer(me.Role) && !me.Done);
             if (mine && !wasMyTurn) TurnStarted?.Invoke();
             wasMyTurn = mine;
