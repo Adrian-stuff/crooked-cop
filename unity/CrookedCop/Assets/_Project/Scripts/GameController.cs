@@ -21,6 +21,7 @@ namespace CrookedCop
 
         public RunState State { get; private set; } = RunState.Home;
         public PickMode Mode { get; private set; } = PickMode.None;
+        public bool PickingPing { get; private set; }
         public View View => session != null ? session.View : null;
         public PublicPlayer Me => View == null ? null : Moves.Me(View);
         public MapData Map => board.Map;
@@ -86,6 +87,7 @@ namespace CrookedCop
 
         void SetState(RunState s)
         {
+            if (s != RunState.Playing) PickingPing = false;
             if (State == s) { Changed?.Invoke(); return; }
             State = s;
             if (s == RunState.Home) input.SetFollowTarget(null, false);
@@ -102,12 +104,14 @@ namespace CrookedCop
             // A new phase, round or turn starts a fresh pick.
             if (v.Phase != lastPhase || v.Round != lastRound || v.PoliceTurn != lastTurn)
             {
+                PickingPing = false;
                 lastPhase = v.Phase;
                 lastRound = v.Round;
                 lastTurn = v.PoliceTurn;
                 Mode = DefaultMode(v);
             }
             else if (!ModeAllowed(v, Mode)) Mode = PickMode.None;
+            if (!CanPing) PickingPing = false;
 
             board.ShowView(v, Seats);
             RefreshMarks();
@@ -153,6 +157,27 @@ namespace CrookedCop
 
         public bool IsHost => Me?.IsHost == true;
 
+        public bool CanPing => State == RunState.Playing && Me is PublicPlayer player &&
+            Moves.IsOfficer(player.Role) && player.Status != PlayerStatus.Exposed;
+
+        public void TogglePing()
+        {
+            if (!CanPing) return;
+            PickingPing = !PickingPing;
+            RefreshMarks();
+            Changed?.Invoke();
+        }
+
+        public void HighlightPing(string station, Color color, float seconds)
+        {
+            if (board.Stations.TryGetValue(station, out var marker)) marker.ShowPing(color, seconds);
+        }
+
+        public void ClearPingHighlights()
+        {
+            foreach (var marker in board.Stations.Values) marker.ClearPing();
+        }
+
         public bool CanUseExpress
         {
             get
@@ -193,7 +218,8 @@ namespace CrookedCop
         public void ChooseMode(PickMode m)
         {
             if (!CanChoose(m)) return;
-            Mode = Mode == m ? PickMode.None : m;
+            Mode = Mode == m && !PickingPing ? PickMode.None : m;
+            PickingPing = false;
             RefreshMarks();
             Changed?.Invoke();
         }
@@ -203,7 +229,7 @@ namespace CrookedCop
         {
             var v = View;
             var result = new HashSet<string>();
-            if (v == null || Mode == PickMode.None) return result;
+            if (v == null || Mode == PickMode.None || PickingPing) return result;
             if (Mode == PickMode.Move || Mode == PickMode.Express)
             {
                 void Walk(List<string> path)
@@ -230,6 +256,13 @@ namespace CrookedCop
         // The verb: one tap on a station does what the chosen mode says.
         public void PickStation(string id)
         {
+            if (PickingPing)
+            {
+                if (!CanPing || Map.StationById(id) == null) return;
+                TogglePing();
+                _ = session.Say("police", $"Pointing at {Moves.StationLabel(Map, id)} [ping:{id}]");
+                return;
+            }
             var v = View;
             if (v == null || Mode == PickMode.None) return;
             if (!Targets().Contains(id))
@@ -269,6 +302,7 @@ namespace CrookedCop
         {
             var v = View;
             if (v == null) return Task.CompletedTask;
+            PickingPing = false;
             Mode = PickMode.None;
             RefreshMarks();
             return v.Phase == Phase.Setup || v.Phase == Phase.Info ? session.Act(GameAction.Ready()) : session.Act(GameAction.EndTurn());

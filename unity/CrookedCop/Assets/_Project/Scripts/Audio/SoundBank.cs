@@ -120,6 +120,12 @@ namespace CrookedCop.Audio
             s.Tone(o, 0.15f, 880, gain: 0.18f, attack: 0.02f, release: 0.2f);
         });
 
+        public static float[] TeamPing(int rate) => Fx(rate, 0.46f, (s, o) =>
+        {
+            for (var i = 0; i < 4; i++)
+                s.Tone(o, i * 0.09f, i % 2 == 0 ? 988 : 1319, Wave.Triangle, gain: 0.25f, attack: 0.01f, release: 0.07f);
+        });
+
         public static float[] Tick(int rate, bool urgent) => Fx(rate, 0.3f, (s, o) =>
         {
             s.Tone(o, 0.01f, urgent ? 1760 : 1320, Wave.Square, urgent ? 0.07f : 0.045f, release: 0.035f, cutoff: 5000);

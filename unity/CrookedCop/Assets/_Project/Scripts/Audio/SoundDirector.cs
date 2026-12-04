@@ -67,6 +67,7 @@ namespace CrookedCop.Audio
                 ["heist"] = SoundBank.Heist(r, false),
                 ["calm"] = SoundBank.Heist(r, true),
                 ["chime"] = SoundBank.Chime(r),
+                ["team-ping"] = SoundBank.TeamPing(r),
                 ["tick"] = SoundBank.Tick(r, false),
                 ["tick-urgent"] = SoundBank.Tick(r, true),
                 ["time-up"] = SoundBank.TimeUp(r),
@@ -112,6 +113,8 @@ namespace CrookedCop.Audio
         }
 
         // ---------- Playing ----------
+
+        public void PlayTeamPing() => Play("team-ping");
 
         void Play(string name)
         {

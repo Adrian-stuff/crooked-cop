@@ -90,11 +90,14 @@ namespace CrookedCop.UI
         string bannerKey;          // the phase the banner last saw, so joining mid-phase shows none
         float bannerAt = -10f, bannerFor;
         RoomRulesPanel roomRules;
+        TeamPings teamPings;
 
         void Awake()
         {
             roomRules = gameObject.AddComponent<RoomRulesPanel>();
             roomRules.Initialize(game, startButton, lobbyLeaveButton, lobbyCode.font, nameInput);
+            teamPings = gameObject.AddComponent<TeamPings>();
+            teamPings.Initialize(game, moveButton, hoverText);
             createButton.onClick.AddListener(CreateRoom);
             joinButton.onClick.AddListener(() =>
             {
@@ -450,7 +453,7 @@ namespace CrookedCop.UI
         {
             var can = game.CanChoose(m);
             b.gameObject.SetActive(can);
-            var selected = game.Mode == m;
+            var selected = !game.PickingPing && game.Mode == m;
             // Card buttons (Express, Search, Arrest) show their art and a gold frame when chosen.
             var frame = b.GetComponent<UnityEngine.UI.Outline>();
             if (frame != null)
@@ -512,6 +515,7 @@ namespace CrookedCop.UI
         string TurnLine(View v, PublicPlayer me)
         {
             if (v.Phase == Phase.Ended) return "";
+            if (game.PickingPing) return "Tap any station to ping the officers.";
             string Name(string id) => v.Players.FirstOrDefault(p => p.Id == id)?.Name ?? "someone";
             var myTurn = game.IsMyTurn;
             switch (v.Phase)
